@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const { AppError } = require('../middleware/errorHandler');
 const { parsePositiveId } = require('./productService');
@@ -104,6 +104,57 @@ function createOrderService(pool, metrics) {
     }
   }
 
+  async function cancelOrder(rawOrderId, userId, isAdmin = false) {
+    const orderId = parsePositiveId(rawOrderId);
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      const params = isAdmin ? [orderId] : [orderId, userId];
+      const query = isAdmin
+        ? 'SELECT id, user_id, status, total_idr, shipping_address, created_at FROM orders WHERE id = $1 FOR UPDATE'
+        : 'SELECT id, user_id, status, total_idr, shipping_address, created_at FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE';
+
+      const orderRes = await client.query(query, params);
+      if (orderRes.rowCount === 0) {
+        throw new AppError(404, 'Order not found', 'NOT_FOUND');
+      }
+
+      const order = orderRes.rows[0];
+      if (order.status !== 'paid') {
+        throw new AppError(409, `Order cannot be cancelled from status "${order.status}"`, 'INVALID_ORDER_STATUS');
+      }
+
+      const itemsRes = await client.query(
+        'SELECT product_id, quantity FROM order_items WHERE order_id = $1',
+        [order.id]
+      );
+
+      for (const item of itemsRes.rows) {
+        await client.query(
+          'UPDATE products SET stock = stock + $1, updated_at = NOW() WHERE id = $2',
+          [item.quantity, item.product_id]
+        );
+      }
+
+      const updatedRes = await client.query(
+        `UPDATE orders SET status = 'cancelled'
+         WHERE id = $1
+         RETURNING id, user_id, status, total_idr, shipping_address, created_at`,
+        [order.id]
+      );
+
+      await client.query('COMMIT');
+      return { ...updatedRes.rows[0], items: itemsRes.rows };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async function listOrdersByUser(userId) {
     const ordersRes = await pool.query(
       `SELECT id, user_id, status, total_idr, shipping_address, created_at
@@ -144,7 +195,7 @@ function createOrderService(pool, metrics) {
     return { ...orderRes.rows[0], items: itemsRes.rows };
   }
 
-  return { createOrder, listOrdersByUser, getOrderById };
+  return { createOrder, cancelOrder, listOrdersByUser, getOrderById };
 }
 
 module.exports = { createOrderService, normalizeItems };
