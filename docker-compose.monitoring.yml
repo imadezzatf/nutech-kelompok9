@@ -2,6 +2,12 @@ services:
   alertmanager:
     image: prom/alertmanager:latest
     restart: unless-stopped
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "${ALERTMANAGER_PORT:-9093}:9093"
     command:
@@ -21,6 +27,12 @@ services:
   node-exporter:
     image: prom/node-exporter:latest
     restart: unless-stopped
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     command:
       - "--path.procfs=/host/proc"
       - "--path.sysfs=/host/sys"
@@ -41,6 +53,12 @@ services:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     restart: unless-stopped
     privileged: true
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     devices:
       - /dev/kmsg:/dev/kmsg
     volumes:
@@ -59,6 +77,12 @@ services:
   grafana:
     image: grafana/grafana:10.2.0
     restart: unless-stopped
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "${GRAFANA_PORT:-3000}:3000"
     environment:
