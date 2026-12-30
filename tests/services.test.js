@@ -30,6 +30,35 @@ describe('services/authService', () => {
     await expect(svc.register({ name: 'Alice', email: 'ok@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 409 });
   });
 
+  test('register enforces name and password boundaries and normalizes email', async () => {
+    const pool = { query: jest.fn() };
+    const svc = createAuthService(pool, TEST_CONFIG);
+
+    await expect(svc.register({ name: 'A', email: 'a@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.register({ name: 'x'.repeat(121), email: 'long@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.register({ name: 'Alice', email: 'alice@nutech.id', password: 'a'.repeat(7) })).rejects.toMatchObject({ statusCode: 400 });
+
+    pool.query
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 11, name: 'Ab', email: 'ab@nutech.id', role: 'customer' }],
+      })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 12, name: 'Alice', email: 'alice2@nutech.id', role: 'customer' }],
+      });
+
+    const res2Chars = await svc.register({ name: 'Ab', email: 'AB@NUTECH.ID', password: 'password123' });
+    expect(res2Chars.user.name).toBe('Ab');
+    expect(res2Chars.user.email).toBe('ab@nutech.id');
+
+    const res8Pwd = await svc.register({ name: 'Alice', email: 'ALICE2@NUTECH.ID', password: 'a'.repeat(8) });
+    expect(res8Pwd.user.id).toBe(12);
+    expect(res8Pwd.user.email).toBe('alice2@nutech.id');
+  });
+
   test('register creates user and returns JWT', async () => {
     const pool = {
       query: jest.fn()
@@ -45,7 +74,7 @@ describe('services/authService', () => {
     expect(typeof result.token).toBe('string');
   });
 
-  test('login succeeds with valid credentials and fails on mismatch', async () => {
+  test('login succeeds with valid credentials and fails on mismatch or blank email', async () => {
     const hash = await bcrypt.hash('password123', 4);
     const pool = {
       query: jest.fn()
@@ -66,6 +95,8 @@ describe('services/authService', () => {
     await expect(svc.login({ email: 'bob@nutech.id', password: 'wrong' })).rejects.toMatchObject({ statusCode: 401 });
     await expect(svc.login({ email: 'missing@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 401 });
     await expect(svc.login({ email: 'bad', password: '' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.login({ email: '', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.login({ email: '   ', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
   });
 
   test('getProfile returns user or 404', async () => {
@@ -204,5 +235,50 @@ describe('services/orderService', () => {
     const single = await svc.getOrderById('1', 7, true);
     expect(single.id).toBe(1);
     await expect(svc.getOrderById('99', 7, false)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  test('createOrder rolls back and releases client on DB write error without incrementing metrics', async () => {
+    const client = {
+      query: jest.fn().mockImplementation((sql) => {
+        if (typeof sql === 'string' && sql.includes('BEGIN')) {
+          return Promise.resolve({});
+        }
+        if (typeof sql === 'string' && sql.includes('SELECT id, name, price_idr, stock FROM products')) {
+          return Promise.resolve({
+            rowCount: 1,
+            rows: [{ id: 1, name: 'Keyboard', price_idr: 500000, stock: 10 }],
+          });
+        }
+        if (typeof sql === 'string' && sql.includes('UPDATE products')) {
+          return Promise.resolve({});
+        }
+        if (typeof sql === 'string' && sql.includes('INSERT INTO orders')) {
+          return Promise.reject(new Error('DB write error'));
+        }
+        if (typeof sql === 'string' && sql.includes('ROLLBACK')) {
+          return Promise.resolve({});
+        }
+        return Promise.resolve({});
+      }),
+      release: jest.fn(),
+    };
+    const pool = { connect: jest.fn().mockResolvedValue(client), query: jest.fn() };
+    const metrics = {
+      ordersTotal: { inc: jest.fn() },
+      revenueIdrTotal: { inc: jest.fn() },
+    };
+    const svc = createOrderService(pool, metrics);
+
+    await expect(
+      svc.createOrder(7, {
+        shipping_address: 'Jl. Test No. 123 Jakarta',
+        items: [{ product_id: 1, quantity: 2 }],
+      })
+    ).rejects.toThrow('DB write error');
+
+    const calls = client.query.mock.calls.map((c) => c[0]);
+    expect(calls.some((q) => typeof q === 'string' && q.includes('ROLLBACK'))).toBe(true);
+    expect(client.release).toHaveBeenCalledTimes(1);
+    expect(metrics.ordersTotal.inc).not.toHaveBeenCalled();
   });
 });
