@@ -236,4 +236,49 @@ describe('services/orderService', () => {
     expect(single.id).toBe(1);
     await expect(svc.getOrderById('99', 7, false)).rejects.toMatchObject({ statusCode: 404 });
   });
+
+  test('createOrder rolls back and releases client on DB write error without incrementing metrics', async () => {
+    const client = {
+      query: jest.fn().mockImplementation((sql) => {
+        if (typeof sql === 'string' && sql.includes('BEGIN')) {
+          return Promise.resolve({});
+        }
+        if (typeof sql === 'string' && sql.includes('SELECT id, name, price_idr, stock FROM products')) {
+          return Promise.resolve({
+            rowCount: 1,
+            rows: [{ id: 1, name: 'Keyboard', price_idr: 500000, stock: 10 }],
+          });
+        }
+        if (typeof sql === 'string' && sql.includes('UPDATE products')) {
+          return Promise.resolve({});
+        }
+        if (typeof sql === 'string' && sql.includes('INSERT INTO orders')) {
+          return Promise.reject(new Error('DB write error'));
+        }
+        if (typeof sql === 'string' && sql.includes('ROLLBACK')) {
+          return Promise.resolve({});
+        }
+        return Promise.resolve({});
+      }),
+      release: jest.fn(),
+    };
+    const pool = { connect: jest.fn().mockResolvedValue(client), query: jest.fn() };
+    const metrics = {
+      ordersTotal: { inc: jest.fn() },
+      revenueIdrTotal: { inc: jest.fn() },
+    };
+    const svc = createOrderService(pool, metrics);
+
+    await expect(
+      svc.createOrder(7, {
+        shipping_address: 'Jl. Test No. 123 Jakarta',
+        items: [{ product_id: 1, quantity: 2 }],
+      })
+    ).rejects.toThrow('DB write error');
+
+    const calls = client.query.mock.calls.map((c) => c[0]);
+    expect(calls.some((q) => typeof q === 'string' && q.includes('ROLLBACK'))).toBe(true);
+    expect(client.release).toHaveBeenCalledTimes(1);
+    expect(metrics.ordersTotal.inc).not.toHaveBeenCalled();
+  });
 });
