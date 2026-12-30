@@ -11,6 +11,7 @@ groups:
         annotations:
           summary: "Service {{ $labels.job }} is down"
           description: "Instance {{ $labels.instance }} (job={{ $labels.job }}) has been unreachable for more than 1 minute."
+          runbook_url: "https://github.com/imadezzatf/nutech-kelompok9-ecommerce/blob/main/docs/DEMO_GUIDE.md"
 
       - alert: HighCPUUsage
         expr: (100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 80
@@ -22,6 +23,7 @@ groups:
         annotations:
           summary: "High CPU usage detected (> 80%)"
           description: "CPU usage on {{ $labels.instance }}{{ $labels.name }} exceeded 80% for 5 minutes."
+          runbook_url: "https://github.com/imadezzatf/nutech-kelompok9-ecommerce/blob/main/docs/DEMO_GUIDE.md"
 
       - alert: HighMemoryUsage
         expr: ((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) > 85
@@ -33,6 +35,7 @@ groups:
         annotations:
           summary: "High memory usage detected (> 85%)"
           description: "Memory usage on {{ $labels.instance }}{{ $labels.name }} exceeded 85%."
+          runbook_url: "https://github.com/imadezzatf/nutech-kelompok9-ecommerce/blob/main/docs/DEMO_GUIDE.md"
 
       - alert: DiskSpaceCritical
         expr: ((node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) * 100) < 15
@@ -43,6 +46,7 @@ groups:
         annotations:
           summary: "Critical disk space remaining (< 15%)"
           description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} has less than 15% free space."
+          runbook_url: "https://github.com/imadezzatf/nutech-kelompok9-ecommerce/blob/main/docs/DEMO_GUIDE.md"
 
       - alert: HighHTTPErrorRate
         expr: (
@@ -57,3 +61,4 @@ groups:
         annotations:
           summary: "High HTTP 5xx error rate (> 5%)"
           description: "HTTP 5xx error rate exceeded 5% over the last 2 minutes."
+          runbook_url: "https://github.com/imadezzatf/nutech-kelompok9-ecommerce/blob/main/docs/DEMO_GUIDE.md"
