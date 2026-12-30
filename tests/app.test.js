@@ -197,4 +197,54 @@ describe('HTTP API routes', () => {
     expect(res.body.error).toBe('Internal server error');
     expect(res.body.detail).toBeUndefined();
   });
+
+  test('auth router forwards validation and credential errors via next(err)', async () => {
+    const pool = { query: jest.fn().mockResolvedValue({ rowCount: 0, rows: [] }) };
+    const app = makeTestApp(pool);
+
+    const shortPwd = await request(app).post('/api/auth/register').send({
+      name: 'Azi',
+      email: 'azi@nutech.id',
+      password: '123',
+    });
+    expect(shortPwd.status).toBe(400);
+
+    const badLogin = await request(app).post('/api/auth/login').send({
+      email: 'missing@nutech.id',
+      password: 'wrongpassword',
+    });
+    expect(badLogin.status).toBe(401);
+  });
+
+  test('products router forwards invalid ID and empty update errors via next(err)', async () => {
+    const pool = { query: jest.fn() };
+    const app = makeTestApp(pool);
+    const adminToken = makeToken('admin');
+
+    const badId = await request(app).get('/api/products/abc');
+    expect(badId.status).toBe(400);
+
+    const emptyUpdate = await request(app)
+      .put('/api/products/1')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(emptyUpdate.status).toBe(400);
+  });
+
+  test('orders router forwards short shipping address and missing order errors via next(err)', async () => {
+    const pool = { query: jest.fn().mockResolvedValue({ rowCount: 0, rows: [] }) };
+    const app = makeTestApp(pool);
+    const token = makeToken('customer', 2);
+
+    const shortAddr = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ shipping_address: 'short', items: [{ product_id: 1, quantity: 1 }] });
+    expect(shortAddr.status).toBe(400);
+
+    const missingOrder = await request(app)
+      .get('/api/orders/999')
+      .set('Authorization', `Bearer ${token}`);
+    expect(missingOrder.status).toBe(404);
+  });
 });
