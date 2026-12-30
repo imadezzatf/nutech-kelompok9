@@ -1,0 +1,7 @@
+---
+deploy_env: staging
+app_port: 8085
+app_version: "1.0.0"
+db_name: nutech_ecommerce_staging
+prometheus_port: 9091
+log_level: debug

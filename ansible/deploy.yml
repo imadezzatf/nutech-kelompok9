@@ -1,0 +1,73 @@
+---
+- name: Deploy NuTech E-Commerce stack (idempotent)
+  hosts: app_servers
+  gather_facts: false
+  vars:
+    compose_project: "nutech-{{ deploy_env }}"
+    env_file_path: "{{ playbook_dir }}/../.env.{{ deploy_env }}"
+    repo_root: "{{ playbook_dir }}/.."
+
+  tasks:
+    - name: Validate required environment variables
+      ansible.builtin.assert:
+        that:
+          - app_port is defined
+          - app_version is defined
+          - db_name is defined
+          - deploy_env is defined
+        fail_msg: "Missing required variables (app_port, app_version, db_name, deploy_env)."
+
+    - name: Render environment file from Vault-encrypted secrets (no plaintext in repo)
+      ansible.builtin.copy:
+        dest: "{{ env_file_path }}"
+        mode: "0600"
+        content: |
+          NODE_ENV=production
+          DEPLOY_ENV={{ deploy_env }}
+          APP_PORT={{ app_port }}
+          APP_VERSION={{ app_version }}
+          APP_IMAGE=nutech-ecommerce
+          DB_NAME={{ db_name }}
+          DB_USER={{ vault_db_user }}
+          DB_PASSWORD={{ vault_db_password }}
+          JWT_SECRET={{ vault_jwt_secret }}
+          SEED_ADMIN_EMAIL={{ vault_admin_email }}
+          SEED_ADMIN_PASSWORD={{ vault_admin_password }}
+          CORS_ORIGIN=http://localhost:{{ app_port }}
+          LOG_LEVEL={{ log_level | default('info') }}
+          PROMETHEUS_PORT={{ prometheus_port | default(9090) }}
+      no_log: true
+
+    - name: Check if target Docker image already exists locally
+      ansible.builtin.command: "docker image inspect nutech-ecommerce:{{ app_version }}"
+      register: image_check
+      changed_when: false
+      failed_when: false
+
+    - name: Build production Docker image when missing
+      ansible.builtin.command:
+        cmd: "docker build --target production --build-arg APP_VERSION={{ app_version }} -t nutech-ecommerce:{{ app_version }} -t nutech-ecommerce:latest ."
+        chdir: "{{ repo_root }}"
+      when: image_check.rc != 0
+      changed_when: true
+
+    - name: Gracefully update and start Docker Compose stack
+      ansible.builtin.command:
+        cmd: "docker compose -p {{ compose_project }} --env-file {{ env_file_path }} -f docker-compose.yml up -d --remove-orphans"
+        chdir: "{{ repo_root }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Recreated' in compose_up.stderr or 'Created' in compose_up.stderr"
+
+    - name: Wait for application /health endpoint to return HTTP 200
+      ansible.builtin.uri:
+        url: "http://{{ health_check_host | default('127.0.0.1') }}:{{ app_port }}/health"
+        status_code: 200
+        return_content: true
+      register: health_result
+      retries: 10
+      delay: 6
+      until: health_result.status == 200
+
+    - name: Display deployment summary
+      ansible.builtin.debug:
+        msg: "Deployed {{ compose_project }} v{{ app_version }} on port {{ app_port }} — health={{ health_result.json.status }}"

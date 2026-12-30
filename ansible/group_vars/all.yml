@@ -1,0 +1,4 @@
+---
+app_name: nutech-ecommerce
+app_image: nutech-ecommerce
+health_check_host: 127.0.0.1
