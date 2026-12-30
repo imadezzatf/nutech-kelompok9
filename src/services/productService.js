@@ -1,6 +1,24 @@
-'use strict';
+﻿'use strict';
 
 const { AppError } = require('../middleware/errorHandler');
+
+const SORT_MAP = {
+  price_asc: 'price_idr ASC',
+  price_desc: 'price_idr DESC',
+  newest: 'created_at DESC',
+  default: 'id ASC',
+};
+
+function parseNonNegativeInt(rawValue) {
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+    return null;
+  }
+  const num = Number(rawValue);
+  if (!Number.isInteger(num) || num < 0) {
+    return null;
+  }
+  return num;
+}
 
 function parsePositiveId(rawId) {
   const id = Number.parseInt(rawId, 10);
@@ -69,7 +87,7 @@ function validateProductInput(input, { partial = false } = {}) {
 }
 
 function createProductService(pool) {
-  async function list({ search = '', category = '' } = {}) {
+  async function list({ search = '', category = '', minPrice, maxPrice, sort = '' } = {}) {
     const clauses = [];
     const params = [];
 
@@ -82,11 +100,25 @@ function createProductService(pool) {
       clauses.push(`LOWER(category) = $${params.length}`);
     }
 
+    const parsedMinPrice = parseNonNegativeInt(minPrice);
+    if (parsedMinPrice !== null) {
+      params.push(parsedMinPrice);
+      clauses.push(`price_idr >= $${params.length}`);
+    }
+
+    const parsedMaxPrice = parseNonNegativeInt(maxPrice);
+    if (parsedMaxPrice !== null) {
+      params.push(parsedMaxPrice);
+      clauses.push(`price_idr <= $${params.length}`);
+    }
+
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const orderBy = SORT_MAP[sort] || SORT_MAP.default;
+
     const result = await pool.query(
       `SELECT id, sku, name, category, description, price_idr, stock, image_url, created_at, updated_at
        FROM products ${whereSql}
-       ORDER BY id ASC`,
+       ORDER BY ${orderBy}`,
       params
     );
     return result.rows;

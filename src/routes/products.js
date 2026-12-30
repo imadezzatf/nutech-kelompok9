@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const express = require('express');
 
@@ -10,6 +10,9 @@ function createProductRouter(productService, requireAuthMiddleware, requireAdmin
       const products = await productService.list({
         search: String(req.query.search || ''),
         category: String(req.query.category || ''),
+        minPrice: req.query.minPrice,
+        maxPrice: req.query.maxPrice,
+        sort: String(req.query.sort || ''),
       });
       res.status(200).json({ items: products, count: products.length });
     } catch (err) {
