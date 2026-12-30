@@ -1,0 +1,59 @@
+groups:
+  - name: nutech_ecommerce_alerts
+    interval: 15s
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: devopssec
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "Instance {{ $labels.instance }} (job={{ $labels.job }}) has been unreachable for more than 1 minute."
+
+      - alert: HighCPUUsage
+        expr: (100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)) > 80
+          or (sum by (name) (rate(container_cpu_usage_seconds_total{name!=""}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: devopssec
+        annotations:
+          summary: "High CPU usage detected (> 80%)"
+          description: "CPU usage on {{ $labels.instance }}{{ $labels.name }} exceeded 80% for 5 minutes."
+
+      - alert: HighMemoryUsage
+        expr: ((1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100) > 85
+          or ((container_memory_working_set_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""}) * 100) > 85
+        for: 2m
+        labels:
+          severity: warning
+          team: devopssec
+        annotations:
+          summary: "High memory usage detected (> 85%)"
+          description: "Memory usage on {{ $labels.instance }}{{ $labels.name }} exceeded 85%."
+
+      - alert: DiskSpaceCritical
+        expr: ((node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) * 100) < 15
+        for: 2m
+        labels:
+          severity: critical
+          team: devopssec
+        annotations:
+          summary: "Critical disk space remaining (< 15%)"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} has less than 15% free space."
+
+      - alert: HighHTTPErrorRate
+        expr: (
+            sum(rate(http_requests_total{status_code=~"5.."}[2m]))
+            /
+            clamp_min(sum(rate(http_requests_total[2m])), 0.001)
+          ) * 100 > 5
+        for: 2m
+        labels:
+          severity: critical
+          team: devopssec
+        annotations:
+          summary: "High HTTP 5xx error rate (> 5%)"
+          description: "HTTP 5xx error rate exceeded 5% over the last 2 minutes."

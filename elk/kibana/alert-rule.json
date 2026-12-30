@@ -1,0 +1,20 @@
+{
+  "name": "High Error Log Rate (> 10 in 5m)",
+  "rule_type_id": ".es-query",
+  "consumer": "alerts",
+  "schedule": { "interval": "1m" },
+  "params": {
+    "index": ["app-logs-*", "nginx-logs-*"],
+    "timeField": "@timestamp",
+    "esQuery": "{\"query\":{\"bool\":{\"should\":[{\"term\":{\"level.keyword\":\"ERROR\"}},{\"range\":{\"status_code\":{\"gte\":500}}}],\"minimum_should_match\":1}}}",
+    "timeWindowSize": 5,
+    "timeWindowUnit": "m",
+    "groupBy": "all",
+    "thresholdComparator": ">",
+    "threshold": [10],
+    "size": 100
+  },
+  "actions": [],
+  "notify_when": "onActionGroupChange",
+  "tags": ["nutech", "devopssec", "error-alert"]
+}
