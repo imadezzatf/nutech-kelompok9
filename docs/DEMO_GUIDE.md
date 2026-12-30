@@ -31,3 +31,29 @@
 6. **ELK Stack (2 menit):**
    - Jalankan `curl http://127.0.0.1:9200/_cat/indices?v` → tunjukkan indeks terpisah `nginx-logs-*` dan `app-logs-*`.
    - Buka Kibana Dashboard (`NuTech E-Commerce Log Dashboard`) dengan 5 visualisasi dan aturan alert error > 10 dalam 5 menit.
+
+## Referensi Cepat Demo
+
+**Cek indeks Elasticsearch**
+```bash
+curl http://127.0.0.1:9200/_cat/indices?v
+```
+
+**KQL di Kibana**
+- `status_code >= 400`
+- `level: "ERROR" OR level: "WARN"`
+- `tags: "http_error"`
+
+**Uji alert `ServiceDown`**
+1. `docker compose stop app`
+2. Tunggu lebih dari 1 menit.
+3. Cek `http://localhost:9093` (Alertmanager).
+4. `docker compose start app`
+
+**Picu Kibana Alert (> 10 error dalam 5 menit)**
+
+Alert hanya menghitung `level: ERROR` atau `status_code >= 500`, jadi error 4xx tidak cukup.
+1. `docker compose stop db`
+2. `for i in $(seq 1 15); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/products; done`
+3. Pastikan hasilnya 5xx, tunggu sekitar 1–2 menit, lalu cek alert di Kibana.
+4. `docker compose start db`

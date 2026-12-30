@@ -16,8 +16,10 @@ function createHealthRouter(pool, metrics, config) {
 
     try {
       await pool.query('SELECT 1');
+      metrics.dbUpGauge.set(1);
       res.status(200).json({ status: 'healthy', database: 'connected', ...payload });
     } catch {
+      metrics.dbUpGauge.set(0);
       res.status(503).json({ status: 'unhealthy', database: 'disconnected', ...payload });
     }
   });
