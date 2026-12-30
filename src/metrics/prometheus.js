@@ -49,6 +49,19 @@ function createMetricsRegistry(options = {}) {
     registers: [register],
   });
 
+  const dbUpGauge = new client.Gauge({
+    name: 'nutech_db_up',
+    help: 'Database connectivity status (1=up, 0=down)',
+    registers: [register],
+  });
+
+  const orderErrorsTotal = new client.Counter({
+    name: 'ecommerce_order_errors_total',
+    help: 'Total failed e-commerce orders by reason',
+    labelNames: ['reason'],
+    registers: [register],
+  });
+
   return {
     register,
     httpRequestsTotal,
@@ -56,6 +69,8 @@ function createMetricsRegistry(options = {}) {
     httpActiveConnections,
     ordersTotal,
     revenueIdrTotal,
+    dbUpGauge,
+    orderErrorsTotal,
   };
 }
 

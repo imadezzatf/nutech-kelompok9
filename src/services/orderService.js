@@ -98,6 +98,9 @@ function createOrderService(pool, metrics) {
       return { ...order, items: lineItems };
     } catch (err) {
       await client.query('ROLLBACK');
+      if (metrics) {
+        metrics.orderErrorsTotal.inc({ reason: err.code || 'UNKNOWN' });
+      }
       throw err;
     } finally {
       client.release();
