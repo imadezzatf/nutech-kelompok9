@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const http = require('node:http');
 const { getConfig } = require('./config/env');
@@ -15,6 +15,10 @@ async function start() {
   });
 
   const pool = createPool(config.db);
+  pool.on('error', (err) => {
+    logger.error('Unexpected idle PostgreSQL client error', { error: err.message });
+  });
+
   await waitForDatabase(pool, logger);
   await initSchema(pool);
   await seedDatabase(pool, config.seed, logger);

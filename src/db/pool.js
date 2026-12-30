@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
@@ -106,6 +106,9 @@ async function initSchema(pool) {
       quantity INTEGER NOT NULL CHECK (quantity > 0),
       subtotal_idr INTEGER NOT NULL CHECK (subtotal_idr >= 0)
     );
+      CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
+    CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
   `);
 }
 

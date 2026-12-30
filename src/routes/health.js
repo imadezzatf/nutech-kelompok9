@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const express = require('express');
 
@@ -19,6 +19,15 @@ function createHealthRouter(pool, metrics, config) {
       res.status(200).json({ status: 'healthy', database: 'connected', ...payload });
     } catch {
       res.status(503).json({ status: 'unhealthy', database: 'disconnected', ...payload });
+    }
+  });
+
+  router.get('/ready', async (_req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      res.status(200).json({ ready: true });
+    } catch {
+      res.status(503).json({ ready: false });
     }
   });
 

@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const express = require('express');
 
@@ -7,10 +7,23 @@ function createProductRouter(productService, requireAuthMiddleware, requireAdmin
 
   router.get('/', async (req, res, next) => {
     try {
-      const products = await productService.list({
+      const filters = {
         search: String(req.query.search || ''),
         category: String(req.query.category || ''),
-      });
+        minPrice: req.query.minPrice,
+        maxPrice: req.query.maxPrice,
+        sort: String(req.query.sort || ''),
+      };
+      if (req.query.page !== undefined || req.query.limit !== undefined) {
+        const paginated = await productService.listWithPagination({
+          ...filters,
+          page: req.query.page,
+          limit: req.query.limit,
+        });
+        res.status(200).json(paginated);
+        return;
+      }
+      const products = await productService.list(filters);
       res.status(200).json({ items: products, count: products.length });
     } catch (err) {
       next(err);
