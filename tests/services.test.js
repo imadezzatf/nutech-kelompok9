@@ -30,6 +30,35 @@ describe('services/authService', () => {
     await expect(svc.register({ name: 'Alice', email: 'ok@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 409 });
   });
 
+  test('register enforces name and password boundaries and normalizes email', async () => {
+    const pool = { query: jest.fn() };
+    const svc = createAuthService(pool, TEST_CONFIG);
+
+    await expect(svc.register({ name: 'A', email: 'a@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.register({ name: 'x'.repeat(121), email: 'long@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.register({ name: 'Alice', email: 'alice@nutech.id', password: 'a'.repeat(7) })).rejects.toMatchObject({ statusCode: 400 });
+
+    pool.query
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 11, name: 'Ab', email: 'ab@nutech.id', role: 'customer' }],
+      })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 12, name: 'Alice', email: 'alice2@nutech.id', role: 'customer' }],
+      });
+
+    const res2Chars = await svc.register({ name: 'Ab', email: 'AB@NUTECH.ID', password: 'password123' });
+    expect(res2Chars.user.name).toBe('Ab');
+    expect(res2Chars.user.email).toBe('ab@nutech.id');
+
+    const res8Pwd = await svc.register({ name: 'Alice', email: 'ALICE2@NUTECH.ID', password: 'a'.repeat(8) });
+    expect(res8Pwd.user.id).toBe(12);
+    expect(res8Pwd.user.email).toBe('alice2@nutech.id');
+  });
+
   test('register creates user and returns JWT', async () => {
     const pool = {
       query: jest.fn()
@@ -45,7 +74,7 @@ describe('services/authService', () => {
     expect(typeof result.token).toBe('string');
   });
 
-  test('login succeeds with valid credentials and fails on mismatch', async () => {
+  test('login succeeds with valid credentials and fails on mismatch or blank email', async () => {
     const hash = await bcrypt.hash('password123', 4);
     const pool = {
       query: jest.fn()
@@ -66,6 +95,8 @@ describe('services/authService', () => {
     await expect(svc.login({ email: 'bob@nutech.id', password: 'wrong' })).rejects.toMatchObject({ statusCode: 401 });
     await expect(svc.login({ email: 'missing@nutech.id', password: 'password123' })).rejects.toMatchObject({ statusCode: 401 });
     await expect(svc.login({ email: 'bad', password: '' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.login({ email: '', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(svc.login({ email: '   ', password: 'password123' })).rejects.toMatchObject({ statusCode: 400 });
   });
 
   test('getProfile returns user or 404', async () => {
