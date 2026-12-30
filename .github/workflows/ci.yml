@@ -44,7 +44,7 @@ jobs:
           echo "Builder size: ${BUILDER_SIZE} bytes | Prod size: ${PROD_SIZE} bytes"
           test "${PROD_SIZE}" -lt "${BUILDER_SIZE}"
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: nutech-ecommerce:prod
           severity: CRITICAL,HIGH
@@ -61,3 +61,17 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  iac-misconfig-scan:
+    name: Trivy IaC & Misconfig Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan Dockerfile and Docker Compose configs
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          format: table
