@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NuTech Store — Digital E-Commerce</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">NT</span>
+        <div>
+          <div class="brand-name">NuTech Store</div>
+          <div class="brand-sub" id="env-badge">Loading environment...</div>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input id="search-input" type="search" placeholder="Cari produk teknologi..." aria-label="Cari produk" />
+      </div>
+
+      <div class="actions">
+        <button id="orders-btn" class="btn btn-ghost hidden" type="button">Pesanan</button>
+        <button id="auth-btn" class="btn btn-ghost" type="button">Masuk</button>
+        <button id="cart-btn" class="btn btn-primary" type="button">
+          Keranjang <span id="cart-count" class="pill">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main">
+    <section class="hero">
+      <div>
+        <span class="eyebrow">NuTech Digital · Kelompok 9</span>
+        <h1>Perangkat Kerja Modern untuk Engineer &amp; Creator</h1>
+        <p>Platform e-commerce dengan arsitektur containerised, CI/CD Jenkins, SonarQube SAST, Ansible Vault, Prometheus/Grafana, dan ELK Stack.</p>
+      </div>
+      <div class="status-card" id="health-card">
+        <div class="status-dot"></div>
+        <div>
+          <div class="status-title">System Status</div>
+          <div class="status-text" id="health-text">Checking /health...</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <div class="categories" id="category-filters"></div>
+      <div class="result-meta" id="result-meta">Memuat katalog...</div>
+    </section>
+
+    <section class="product-grid" id="product-grid" aria-live="polite"></section>
+  </main>
+
+  <aside class="drawer hidden" id="cart-drawer" aria-label="Keranjang belanja">
+    <div class="drawer-header">
+      <h2>Keranjang Belanja</h2>
+      <button class="icon-btn" id="close-cart-btn" type="button" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="drawer-body" id="cart-items"></div>
+    <div class="drawer-footer">
+      <div class="total-row">
+        <span>Total</span>
+        <strong id="cart-total">Rp 0</strong>
+      </div>
+      <label class="field-label" for="shipping-address">Alamat Pengiriman</label>
+      <textarea id="shipping-address" rows="2" placeholder="Jl. Lenteng Agung No. 20, Jakarta Selatan"></textarea>
+      <button id="checkout-btn" class="btn btn-primary btn-block" type="button">Checkout Sekarang</button>
+    </div>
+  </aside>
+
+  <div class="modal hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="auth-title">Masuk ke NuTech Store</h2>
+        <button class="icon-btn" id="close-auth-btn" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="auth-form">
+        <div class="field hidden" id="name-field">
+          <label for="auth-name">Nama Lengkap</label>
+          <input id="auth-name" type="text" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" type="email" required autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" type="password" required minlength="8" autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary btn-block" id="auth-submit-btn" type="submit">Masuk</button>
+        <button class="btn btn-link btn-block" id="auth-toggle-btn" type="button">Belum punya akun? Daftar</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="orders-modal" role="dialog" aria-modal="true" aria-labelledby="orders-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="orders-title">Riwayat Pesanan</h2>
+        <button class="icon-btn" id="close-orders-btn" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="orders-list" class="orders-list"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div id="backdrop" class="backdrop hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
