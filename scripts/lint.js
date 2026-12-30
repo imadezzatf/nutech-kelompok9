@@ -6,6 +6,7 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const TARGET_DIRS = ['src', 'scripts', 'tests'];
+const SRC_DIR = path.join(ROOT, 'src');
 
 function collectJsFiles(dir, acc = []) {
   if (!fs.existsSync(dir)) return acc;
@@ -29,6 +30,28 @@ for (const file of files) {
     failed = true;
     console.error(`[lint] Syntax error in ${path.relative(ROOT, file)}:\n${result.stderr.toString()}`);
   }
+}
+
+const srcFiles = collectJsFiles(SRC_DIR);
+const forbiddenPatterns = [
+  { regex: /\beval\s*\(/, label: 'eval(' },
+  { regex: /\bnew\s+Function\s*\(/, label: 'new Function(' },
+  { regex: /\bconsole\.log\s*\(/, label: 'console.log(' },
+];
+
+for (const file of srcFiles) {
+  const rel = path.relative(ROOT, file);
+  const content = fs.readFileSync(file, 'utf8');
+  const lines = content.split(/\r?\n/);
+
+  lines.forEach((line, idx) => {
+    for (const rule of forbiddenPatterns) {
+      if (rule.regex.test(line)) {
+        failed = true;
+        console.error(`[lint] Forbidden ${rule.label} in ${rel}:${idx + 1} (use structured logger instead)`);
+      }
+    }
+  });
 }
 
 if (failed) {
