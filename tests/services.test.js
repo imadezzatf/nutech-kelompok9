@@ -54,7 +54,7 @@ describe('services/authService', () => {
     expect(res2Chars.user.name).toBe('Ab');
     expect(res2Chars.user.email).toBe('ab@nutech.id');
 
-    const res8Pwd = await svc.register({ name: 'Alice', email: 'ALICE2@NUTECH.ID', password: 'a'.repeat(8) });
+    const res8Pwd = await svc.register({ name: 'Alice', email: 'ALICE2@NUTECH.ID', password: 'abcd1234' });
     expect(res8Pwd.user.id).toBe(12);
     expect(res8Pwd.user.email).toBe('alice2@nutech.id');
   });
@@ -266,6 +266,7 @@ describe('services/orderService', () => {
     const metrics = {
       ordersTotal: { inc: jest.fn() },
       revenueIdrTotal: { inc: jest.fn() },
+      orderErrorsTotal: { inc: jest.fn() },
     };
     const svc = createOrderService(pool, metrics);
 
