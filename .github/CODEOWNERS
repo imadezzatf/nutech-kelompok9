@@ -1,0 +1,28 @@
+﻿# Default repository owner
+* @imadezzatf
+
+# Technical areas (9 members)
+/src/db/ @akmaladitya615-lab
+/src/services/productService.js @akmaladitya615-lab
+/src/services/orderService.js @akmaladitya615-lab
+/src/routes/ @akmaladitya615-lab
+/public/ @Allfar2516
+/tests/ @azisyahrijal8-dot
+/scripts/lint.js @azisyahrijal8-dot
+/Jenkinsfile @FaeyDev
+/scripts/build.js @FaeyDev
+/.github/workflows/ @FaeyDev
+/sonar-project.properties @Linomoney
+/src/middleware/security.js @Linomoney
+/docs/SECURITY_REPORT.md @Linomoney
+/ansible/ @maulanaabdulaziz
+/Dockerfile @raihanavandi25-pixel
+/.dockerignore @raihanavandi25-pixel
+/docker-compose.yml @raihanavandi25-pixel
+/docker-compose.monitoring.yml @raihanavandi25-pixel
+/nginx/ @raihanavandi25-pixel
+/src/metrics/ @rifkimujahidina-creator
+/monitoring/ @rifkimujahidina-creator
+/elk/ @rifkimujahidina-creator
+/docker-compose.elk.yml @rifkimujahidina-creator
+/docs/DEMO_GUIDE.md @rifkimujahidina-creator
