@@ -8,10 +8,28 @@ pipeline {
         timeout(time: 30, unit: 'MINUTES')
     }
 
+    parameters {
+        booleanParam(
+            name: 'FORCE_DEPLOY',
+            defaultValue: false,
+            description: 'Izinkan deploy staging di luar branch develop/main'
+        )
+        string(
+            name: 'APP_VERSION_OVERRIDE',
+            defaultValue: '',
+            description: 'Kosongkan untuk memakai BUILD_NUMBER'
+        )
+        booleanParam(
+            name: 'SIMULATE_HEALTH_FAIL',
+            defaultValue: false,
+            description: 'Simulasi kegagalan health check untuk demo rollback'
+        )
+    }
+
     environment {
         APP_NAME          = 'nutech-ecommerce'
         APP_IMAGE         = 'nutech-ecommerce'
-        APP_VERSION       = "${env.BUILD_NUMBER ?: '1.0.0'}"
+        APP_VERSION = "${params.APP_VERSION_OVERRIDE ?: env.BUILD_NUMBER ?: '1.0.0'}"
         SONAR_PROJECT_KEY = 'nutech-kelompok9-ecommerce'
         SONAR_HOST_URL    = "${env.SONARQUBE_URL ?: 'http://sonarqube:9000'}"
         STAGING_HEALTH    = "${env.STAGING_HEALTH_URL ?: 'http://host.docker.internal:8085/health'}"
