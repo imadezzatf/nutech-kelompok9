@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build artifacts & coverage
+dist/
+build/
+coverage/
+*.lcov
+*.tgz
+
+# Environment & credentials (NEVER commit secrets!)
+.env
+.env.local
+.env.staging
+.env.production
+*.pem
+*.key
+*.crt
+*.p12
+.vault_pass
+.vault_pass.txt
+ansible/.vault_pass
+ansible/vault_pass.txt
+secrets/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# SonarQube & scanner cache
+.scannerwork/
+.sonar/
