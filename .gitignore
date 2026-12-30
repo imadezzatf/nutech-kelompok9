@@ -40,3 +40,12 @@ desktop.ini
 # SonarQube & scanner cache
 .scannerwork/
 .sonar/
+
+# Database dumps, temp backups, and scanner reports
+*.sql.gz
+*.dump
+*.bak
+*.swp
+.env.local.*
+trivy-report.*
+sonar-report.*
