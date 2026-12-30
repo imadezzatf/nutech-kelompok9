@@ -64,7 +64,17 @@ function createApp({ pool, config = getConfig(), logger, metrics } = {}) {
       },
     },
   }));
-  app.use(cors({ origin: config.corsOrigin }));
+  const allowedOrigins = Array.isArray(config.corsOrigin)
+    ? config.corsOrigin
+    : String(config.corsOrigin || '*').split(',').map((o) => o.trim()).filter(Boolean);
+  app.use(cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed by CORS'));
+    },
+  }));
   app.use(express.json({ limit: '1mb' }));
   app.use(requestContextMiddleware(appMetrics, appLogger));
   app.use(createRateLimiter({ windowMs: config.rateLimitWindowMs, max: config.rateLimitMax }));
