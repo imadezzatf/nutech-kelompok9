@@ -1,0 +1,7 @@
+---
+deploy_env: production
+app_port: 8080
+app_version: "1.0.0"
+db_name: nutech_ecommerce_prod
+prometheus_port: 9090
+log_level: info
