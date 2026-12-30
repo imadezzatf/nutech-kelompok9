@@ -20,6 +20,17 @@ function parseNonNegativeInt(rawValue) {
   return num;
 }
 
+function parsePositiveInt(rawValue, fallback, max) {
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+    return fallback;
+  }
+  const num = Number(rawValue);
+  if (!Number.isInteger(num) || num <= 0) {
+    return fallback;
+  }
+  return max ? Math.min(num, max) : num;
+}
+
 function parsePositiveId(rawId) {
   const id = Number.parseInt(rawId, 10);
   if (!Number.isInteger(id) || id <= 0 || String(id) !== String(rawId).trim()) {
@@ -86,33 +97,38 @@ function validateProductInput(input, { partial = false } = {}) {
   return data;
 }
 
+function buildFilterClauses({ search = '', category = '', minPrice, maxPrice }) {
+  const clauses = [];
+  const params = [];
+
+  if (search.trim()) {
+    params.push(`%${search.trim().toLowerCase()}%`);
+    clauses.push(`(LOWER(name) LIKE $${params.length} OR LOWER(description) LIKE $${params.length})`);
+  }
+  if (category.trim() && category.trim().toLowerCase() !== 'all') {
+    params.push(category.trim().toLowerCase());
+    clauses.push(`LOWER(category) = $${params.length}`);
+  }
+
+  const parsedMinPrice = parseNonNegativeInt(minPrice);
+  if (parsedMinPrice !== null) {
+    params.push(parsedMinPrice);
+    clauses.push(`price_idr >= $${params.length}`);
+  }
+
+  const parsedMaxPrice = parseNonNegativeInt(maxPrice);
+  if (parsedMaxPrice !== null) {
+    params.push(parsedMaxPrice);
+    clauses.push(`price_idr <= $${params.length}`);
+  }
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  return { whereSql, params };
+}
+
 function createProductService(pool) {
   async function list({ search = '', category = '', minPrice, maxPrice, sort = '' } = {}) {
-    const clauses = [];
-    const params = [];
-
-    if (search.trim()) {
-      params.push(`%${search.trim().toLowerCase()}%`);
-      clauses.push(`(LOWER(name) LIKE $${params.length} OR LOWER(description) LIKE $${params.length})`);
-    }
-    if (category.trim() && category.trim().toLowerCase() !== 'all') {
-      params.push(category.trim().toLowerCase());
-      clauses.push(`LOWER(category) = $${params.length}`);
-    }
-
-    const parsedMinPrice = parseNonNegativeInt(minPrice);
-    if (parsedMinPrice !== null) {
-      params.push(parsedMinPrice);
-      clauses.push(`price_idr >= $${params.length}`);
-    }
-
-    const parsedMaxPrice = parseNonNegativeInt(maxPrice);
-    if (parsedMaxPrice !== null) {
-      params.push(parsedMaxPrice);
-      clauses.push(`price_idr <= $${params.length}`);
-    }
-
-    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const { whereSql, params } = buildFilterClauses({ search, category, minPrice, maxPrice });
     const orderBy = SORT_MAP[sort] || SORT_MAP.default;
 
     const result = await pool.query(
@@ -122,6 +138,41 @@ function createProductService(pool) {
       params
     );
     return result.rows;
+  }
+
+  async function listWithPagination({ search = '', category = '', minPrice, maxPrice, sort = '', page, limit } = {}) {
+    const { whereSql, params } = buildFilterClauses({ search, category, minPrice, maxPrice });
+    const orderBy = SORT_MAP[sort] || SORT_MAP.default;
+    const safePage = parsePositiveInt(page, 1);
+    const safeLimit = parsePositiveInt(limit, 20, 50);
+    const offset = (safePage - 1) * safeLimit;
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM products ${whereSql}`,
+      params
+    );
+    const total = Number(countResult.rows?.[0]?.total ?? 0);
+    const totalPages = total === 0 ? 1 : Math.ceil(total / safeLimit);
+
+    const queryParams = [...params, safeLimit, offset];
+    const result = await pool.query(
+      `SELECT id, sku, name, category, description, price_idr, stock, image_url, created_at, updated_at
+       FROM products ${whereSql}
+       ORDER BY ${orderBy}
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      queryParams
+    );
+
+    return {
+      items: result.rows,
+      count: result.rows.length,
+      pagination: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages,
+      },
+    };
   }
 
   async function listCategories() {
@@ -186,7 +237,7 @@ function createProductService(pool) {
     return { deleted: true, id };
   }
 
-  return { list, listCategories, getById, create, update, remove };
+  return { list, listWithPagination, listCategories, getById, create, update, remove };
 }
 
 module.exports = { createProductService, validateProductInput, parsePositiveId };
