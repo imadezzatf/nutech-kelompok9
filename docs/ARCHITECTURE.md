@@ -87,3 +87,26 @@ nutech-kelompok9-ecommerce/
 | `db_name` | `nutech_ecommerce_staging` | `nutech_ecommerce_prod` |
 | `prometheus_port` | `9091` | `9090` |
 | Secret (`db_password`, `jwt_secret`, `admin_password`) | `vault.yml` (AES256) | `vault.yml` (AES256) |
+
+## 5. Ukuran Multi-Stage Docker Image
+
+| Stage / Target | Base Image | Ukuran | Keterangan |
+|---|---|---|---|
+| `builder` | `node:22-alpine` | **342 MB** | Berisi `devDependencies` (`jest`, `supertest`), `src/`, dan `scripts/` |
+| `production` | `node:22-alpine` | **268 MB** | Minimal runtime (`dist/`, prod `node_modules`), user non-root `node` |
+
+> **Efisiensi:** Pengurangan ukuran sebesar **74 MB (~21,6%)** serta *attack surface* yang lebih kecil karena tidak menyertakan build tools, test suite, maupun kredensial.
+
+## 6. Peta Port Service
+
+| Service | Port | Stack / File Compose |
+|---|---|---|
+| `nginx` | `8080` | `docker-compose.yml` (Reverse Proxy) |
+| `prometheus` | `9090` | `docker-compose.yml` |
+| `grafana` | `3000` | `docker-compose.monitoring.yml` |
+| `alertmanager` | `9093` | `docker-compose.monitoring.yml` |
+| `jenkins` | `8081` | CI/CD Server |
+| `sonarqube` | `9000` | SAST / Quality Gate |
+| `elasticsearch` | `9200` | `docker-compose.elk.yml` |
+| `kibana` | `5601` | `docker-compose.elk.yml` |
+| `logstash` | `5044` | `docker-compose.elk.yml` (Beats input) |
