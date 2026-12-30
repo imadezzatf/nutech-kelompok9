@@ -15,7 +15,7 @@ function getConfig(env = process.env) {
     appName: 'nutech-ecommerce',
     appVersion: env.APP_VERSION || '1.0.0',
     port: toInt(env.APP_PORT || env.PORT, 3000),
-    corsOrigin: env.CORS_ORIGIN || '*',
+    corsOrigin: (env.CORS_ORIGIN || '*').split(',').map((o) => o.trim()).filter(Boolean),
     jwtSecret,
     jwtExpiresIn: env.JWT_EXPIRES_IN || '8h',
     logLevel: (env.LOG_LEVEL || 'info').toLowerCase(),

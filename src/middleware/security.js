@@ -52,12 +52,28 @@ function requestContextMiddleware(metrics, logger) {
 function createRateLimiter({ windowMs = 60000, max = 300 } = {}) {
   const buckets = new Map();
 
+  function pruneExpired(now) {
+    for (const [bucketKey, entry] of buckets.entries()) {
+      if (now > entry.resetAt) {
+        buckets.delete(bucketKey);
+      }
+    }
+  }
+
+  const sweepTimer = setInterval(() => pruneExpired(Date.now()), windowMs);
+  if (typeof sweepTimer.unref === 'function') {
+    sweepTimer.unref();
+  }
+
   return (req, res, next) => {
     if (req.path === '/health' || req.path === '/metrics') {
       return next();
     }
     const key = req.headers['x-forwarded-for'] || req.ip || 'global';
     const now = Date.now();
+    if (buckets.size > 5000) {
+      pruneExpired(now);
+    }
     const record = buckets.get(key);
 
     if (!record || now > record.resetAt) {
