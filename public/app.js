@@ -1,0 +1,389 @@
+'use strict';
+
+(function initStore() {
+  const state = {
+    products: [],
+    categories: [],
+    activeCategory: 'All',
+    search: '',
+    cart: JSON.parse(localStorage.getItem('nutech_cart') || '[]'),
+    token: localStorage.getItem('nutech_token') || '',
+    user: JSON.parse(localStorage.getItem('nutech_user') || 'null'),
+    isRegisterMode: false,
+  };
+
+  const els = {
+    envBadge: document.getElementById('env-badge'),
+    healthCard: document.getElementById('health-card'),
+    healthText: document.getElementById('health-text'),
+    categories: document.getElementById('category-filters'),
+    resultMeta: document.getElementById('result-meta'),
+    grid: document.getElementById('product-grid'),
+    searchInput: document.getElementById('search-input'),
+    cartBtn: document.getElementById('cart-btn'),
+    cartCount: document.getElementById('cart-count'),
+    cartDrawer: document.getElementById('cart-drawer'),
+    closeCartBtn: document.getElementById('close-cart-btn'),
+    cartItems: document.getElementById('cart-items'),
+    cartTotal: document.getElementById('cart-total'),
+    shippingAddress: document.getElementById('shipping-address'),
+    checkoutBtn: document.getElementById('checkout-btn'),
+    authBtn: document.getElementById('auth-btn'),
+    authModal: document.getElementById('auth-modal'),
+    closeAuthBtn: document.getElementById('close-auth-btn'),
+    authTitle: document.getElementById('auth-title'),
+    authForm: document.getElementById('auth-form'),
+    nameField: document.getElementById('name-field'),
+    authName: document.getElementById('auth-name'),
+    authEmail: document.getElementById('auth-email'),
+    authPassword: document.getElementById('auth-password'),
+    authSubmitBtn: document.getElementById('auth-submit-btn'),
+    authToggleBtn: document.getElementById('auth-toggle-btn'),
+    ordersBtn: document.getElementById('orders-btn'),
+    ordersModal: document.getElementById('orders-modal'),
+    closeOrdersBtn: document.getElementById('close-orders-btn'),
+    ordersList: document.getElementById('orders-list'),
+    backdrop: document.getElementById('backdrop'),
+    toast: document.getElementById('toast'),
+  };
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  }
+
+  function formatIdr(amount) {
+    return `Rp ${Number(amount || 0).toLocaleString('id-ID')}`;
+  }
+
+  function showToast(message) {
+    els.toast.textContent = message;
+    els.toast.classList.remove('hidden');
+    window.clearTimeout(showToast._timer);
+    showToast._timer = window.setTimeout(() => els.toast.classList.add('hidden'), 3000);
+  }
+
+  function syncOverlay() {
+    const anyOpen = !els.cartDrawer.classList.contains('hidden')
+      || !els.authModal.classList.contains('hidden')
+      || !els.ordersModal.classList.contains('hidden');
+    els.backdrop.classList.toggle('hidden', !anyOpen);
+  }
+
+  function closeAllOverlays() {
+    els.cartDrawer.classList.add('hidden');
+    els.authModal.classList.add('hidden');
+    els.ordersModal.classList.add('hidden');
+    syncOverlay();
+  }
+
+  async function apiFetch(url, options = {}) {
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (state.token) {
+      headers.Authorization = `Bearer ${state.token}`;
+    }
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  function updateAuthUI() {
+    if (state.user) {
+      els.authBtn.textContent = `Keluar (${state.user.name.split(' ')[0]})`;
+      els.ordersBtn.classList.remove('hidden');
+    } else {
+      els.authBtn.textContent = 'Masuk';
+      els.ordersBtn.classList.add('hidden');
+    }
+  }
+
+  function saveCart() {
+    localStorage.setItem('nutech_cart', JSON.stringify(state.cart));
+    const totalQty = state.cart.reduce((sum, item) => sum + item.quantity, 0);
+    els.cartCount.textContent = String(totalQty);
+  }
+
+  function addToCart(productId) {
+    const product = state.products.find((p) => p.id === productId);
+    if (!product) return;
+    const existing = state.cart.find((item) => item.product_id === productId);
+    if (existing) {
+      if (existing.quantity >= product.stock) {
+        showToast('Stok produk sudah mencapai batas maksimal');
+        return;
+      }
+      existing.quantity += 1;
+    } else {
+      state.cart.push({
+        product_id: product.id,
+        name: product.name,
+        price_idr: product.price_idr,
+        quantity: 1,
+      });
+    }
+    saveCart();
+    renderCart();
+    showToast(`${product.name} ditambahkan ke keranjang`);
+  }
+
+  function changeCartQty(productId, delta) {
+    const idx = state.cart.findIndex((item) => item.product_id === productId);
+    if (idx === -1) return;
+    state.cart[idx].quantity += delta;
+    if (state.cart[idx].quantity <= 0) {
+      state.cart.splice(idx, 1);
+    }
+    saveCart();
+    renderCart();
+  }
+
+  function renderCart() {
+    if (state.cart.length === 0) {
+      els.cartItems.innerHTML = '<div class="empty">Keranjang masih kosong.</div>';
+      els.cartTotal.textContent = formatIdr(0);
+      return;
+    }
+    const total = state.cart.reduce((sum, item) => sum + item.price_idr * item.quantity, 0);
+    els.cartItems.innerHTML = state.cart.map((item) => `
+      <div class="cart-item">
+        <div>
+          <div class="cart-item-title">${escapeHtml(item.name)}</div>
+          <div class="cart-item-sub">${escapeHtml(formatIdr(item.price_idr))} × ${escapeHtml(item.quantity)}</div>
+        </div>
+        <div class="qty-controls">
+          <button class="qty-btn" data-qty-id="${escapeHtml(item.product_id)}" data-delta="-1" type="button">-</button>
+          <span>${escapeHtml(item.quantity)}</span>
+          <button class="qty-btn" data-qty-id="${escapeHtml(item.product_id)}" data-delta="1" type="button">+</button>
+        </div>
+      </div>
+    `).join('');
+    els.cartTotal.textContent = formatIdr(total);
+  }
+
+  function renderCategories() {
+    const list = ['All', ...state.categories];
+    els.categories.innerHTML = list.map((cat) => `
+      <button class="chip ${state.activeCategory === cat ? 'active' : ''}" data-category="${escapeHtml(cat)}" type="button">
+        ${escapeHtml(cat)}
+      </button>
+    `).join('');
+  }
+
+  function renderProducts() {
+    els.resultMeta.textContent = `${state.products.length} produk tersedia`;
+    if (state.products.length === 0) {
+      els.grid.innerHTML = '<div class="empty">Tidak ada produk yang cocok dengan pencarian Anda.</div>';
+      return;
+    }
+    els.grid.innerHTML = state.products.map((p) => `
+      <article class="card">
+        <div class="card-media">
+          <img src="${escapeHtml(p.image_url || '/images/hub.svg')}" alt="${escapeHtml(p.name)}" />
+        </div>
+        <div class="card-body">
+          <div class="card-cat">${escapeHtml(p.category)}</div>
+          <h3 class="card-title">${escapeHtml(p.name)}</h3>
+          <p class="card-desc">${escapeHtml(p.description)}</p>
+          <div class="card-meta">
+            <span class="price">${escapeHtml(formatIdr(p.price_idr))}</span>
+            <span class="stock">Stok: ${escapeHtml(p.stock)}</span>
+          </div>
+          <button class="btn btn-primary btn-block" data-add-id="${escapeHtml(p.id)}" type="button" ${p.stock === 0 ? 'disabled' : ''}>
+            ${p.stock === 0 ? 'Stok Habis' : 'Tambah ke Keranjang'}
+          </button>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  async function loadHealth() {
+    try {
+      const data = await apiFetch('/health');
+      els.healthCard.classList.remove('unhealthy');
+      els.healthText.textContent = `Healthy · DB ${data.database} · v${data.version}`;
+      els.envBadge.textContent = `Env: ${data.environment} · v${data.version}`;
+    } catch {
+      els.healthCard.classList.add('unhealthy');
+      els.healthText.textContent = 'Unavailable';
+    }
+  }
+
+  async function loadProducts() {
+    const params = new URLSearchParams();
+    if (state.search) params.set('search', state.search);
+    if (state.activeCategory && state.activeCategory !== 'All') params.set('category', state.activeCategory);
+    const data = await apiFetch(`/api/products?${params.toString()}`);
+    state.products = data.items || [];
+    renderProducts();
+  }
+
+  async function loadCategories() {
+    const data = await apiFetch('/api/products/categories');
+    state.categories = data.items || [];
+    renderCategories();
+  }
+
+  async function loadOrders() {
+    if (!state.token) return;
+    try {
+      const data = await apiFetch('/api/orders');
+      const orders = data.items || [];
+      if (orders.length === 0) {
+        els.ordersList.innerHTML = '<div class="empty">Belum ada pesanan.</div>';
+      } else {
+        els.ordersList.innerHTML = orders.map((order) => `
+          <div class="order-card">
+            <div class="order-head">
+              <span>Order #${escapeHtml(order.id)} (${escapeHtml(order.status)})</span>
+              <span>${escapeHtml(formatIdr(order.total_idr))}</span>
+            </div>
+            <div class="cart-item-sub">${escapeHtml(order.shipping_address)}</div>
+            <ul class="order-items">
+              ${(order.items || []).map((i) => `<li>${escapeHtml(i.product_name)} × ${escapeHtml(i.quantity)} (${escapeHtml(formatIdr(i.subtotal_idr))})</li>`).join('')}
+            </ul>
+          </div>
+        `).join('');
+      }
+      els.ordersModal.classList.remove('hidden');
+      syncOverlay();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  function setAuthMode(registerMode) {
+    state.isRegisterMode = registerMode;
+    els.authTitle.textContent = registerMode ? 'Daftar Akun Baru' : 'Masuk ke NuTech Store';
+    els.authSubmitBtn.textContent = registerMode ? 'Daftar' : 'Masuk';
+    els.authToggleBtn.textContent = registerMode ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar';
+    els.nameField.classList.toggle('hidden', !registerMode);
+  }
+
+  // Event bindings
+  let searchTimer;
+  els.searchInput.addEventListener('input', (e) => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      state.search = e.target.value.trim();
+      loadProducts().catch((err) => showToast(err.message));
+    }, 250);
+  });
+
+  els.categories.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-category]');
+    if (!btn) return;
+    state.activeCategory = btn.dataset.category;
+    renderCategories();
+    loadProducts().catch((err) => showToast(err.message));
+  });
+
+  els.grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-add-id]');
+    if (!btn) return;
+    addToCart(Number(btn.dataset.addId));
+  });
+
+  els.cartItems.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-qty-id]');
+    if (!btn) return;
+    changeCartQty(Number(btn.dataset.qtyId), Number(btn.dataset.delta));
+  });
+
+  els.cartBtn.addEventListener('click', () => {
+    renderCart();
+    els.cartDrawer.classList.remove('hidden');
+    syncOverlay();
+  });
+  els.closeCartBtn.addEventListener('click', closeAllOverlays);
+  els.closeAuthBtn.addEventListener('click', closeAllOverlays);
+  els.closeOrdersBtn.addEventListener('click', closeAllOverlays);
+  els.backdrop.addEventListener('click', closeAllOverlays);
+
+  els.authBtn.addEventListener('click', () => {
+    if (state.user) {
+      state.token = '';
+      state.user = null;
+      localStorage.removeItem('nutech_token');
+      localStorage.removeItem('nutech_user');
+      updateAuthUI();
+      showToast('Berhasil keluar');
+      return;
+    }
+    setAuthMode(false);
+    els.authModal.classList.remove('hidden');
+    syncOverlay();
+  });
+
+  els.authToggleBtn.addEventListener('click', () => setAuthMode(!state.isRegisterMode));
+  els.ordersBtn.addEventListener('click', loadOrders);
+
+  els.authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const endpoint = state.isRegisterMode ? '/api/auth/register' : '/api/auth/login';
+      const body = state.isRegisterMode
+        ? { name: els.authName.value.trim(), email: els.authEmail.value.trim(), password: els.authPassword.value }
+        : { email: els.authEmail.value.trim(), password: els.authPassword.value };
+      const data = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(body) });
+      state.token = data.token;
+      state.user = data.user;
+      localStorage.setItem('nutech_token', state.token);
+      localStorage.setItem('nutech_user', JSON.stringify(state.user));
+      updateAuthUI();
+      closeAllOverlays();
+      els.authForm.reset();
+      showToast(`Selamat datang, ${state.user.name}!`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  els.checkoutBtn.addEventListener('click', async () => {
+    if (state.cart.length === 0) {
+      showToast('Keranjang masih kosong');
+      return;
+    }
+    if (!state.token) {
+      closeAllOverlays();
+      setAuthMode(false);
+      els.authModal.classList.remove('hidden');
+      syncOverlay();
+      showToast('Silakan masuk terlebih dahulu untuk checkout');
+      return;
+    }
+    try {
+      const address = els.shippingAddress.value.trim();
+      const order = await apiFetch('/api/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          shipping_address: address,
+          items: state.cart.map((item) => ({ product_id: item.product_id, quantity: item.quantity })),
+        }),
+      });
+      state.cart = [];
+      saveCart();
+      renderCart();
+      els.shippingAddress.value = '';
+      closeAllOverlays();
+      await loadProducts();
+      showToast(`Order #${order.id} berhasil dibuat!`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  updateAuthUI();
+  saveCart();
+  loadHealth();
+  loadCategories().catch(() => {});
+  loadProducts().catch((err) => {
+    els.grid.innerHTML = `<div class="empty">Gagal memuat produk: ${escapeHtml(err.message)}</div>`;
+  });
+})();
