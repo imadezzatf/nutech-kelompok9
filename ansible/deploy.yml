@@ -80,8 +80,8 @@
         status_code: 200
         return_content: true
       register: health_result
-      retries: 10
-      delay: 6
+      retries: "{{ health_check_retries | default(10) }}"
+      delay: "{{ health_check_delay | default(6) }}"
       until: health_result.status == 200
 
     - name: Display deployment summary
