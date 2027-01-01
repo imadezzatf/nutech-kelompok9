@@ -16,3 +16,7 @@ jenkins
 *.log
 .scannerwork
 .vault_pass
+docker-compose*.yml
+Jenkinsfile
+sonar-project.properties
+*.bak

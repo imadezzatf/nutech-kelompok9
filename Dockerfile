@@ -27,6 +27,10 @@ RUN mkdir -p /prod_deps && cp package.json package-lock.json* /prod_deps/ \
 # ==========================================
 FROM node:22-alpine AS production
 
+LABEL org.opencontainers.image.title="NuTech Digital E-Commerce" \
+      org.opencontainers.image.description="Production Alpine image for NuTech Store" \
+      org.opencontainers.image.source="https://github.com/imadezzatf/nutech-kelompok9-ecommerce"
+
 ENV NODE_ENV=production
 WORKDIR /app
 

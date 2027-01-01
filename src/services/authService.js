@@ -16,6 +16,13 @@ function isValidEmail(email) {
   return domain.includes('.') && !domain.startsWith('.') && !domain.endsWith('.') && !email.includes(' ');
 }
 
+function isStrongPassword(pw) {
+  if (typeof pw !== 'string' || pw.length < 8) {
+    return false;
+  }
+  return /[a-zA-Z]/.test(pw) && /[0-9]/.test(pw);
+}
+
 function createAuthService(pool, config) {
   function signToken(user) {
     return jwt.sign(
@@ -36,8 +43,15 @@ function createAuthService(pool, config) {
     if (!isValidEmail(cleanEmail)) {
       throw new AppError(400, 'A valid email address is required', 'VALIDATION_ERROR');
     }
-    if (rawPassword.length < 8) {
-      throw new AppError(400, 'Password must be at least 8 characters long', 'VALIDATION_ERROR');
+    if (Buffer.byteLength(rawPassword, 'utf8') > 72) {
+      throw new AppError(400, 'Password must not exceed 72 bytes', 'VALIDATION_ERROR');
+    }
+    if (!isStrongPassword(rawPassword)) {
+      throw new AppError(
+        400,
+        'Password must be at least 8 characters long and include both letters and numbers',
+        'VALIDATION_ERROR'
+      );
     }
 
     const existing = await pool.query('SELECT id FROM users WHERE email = $1', [cleanEmail]);
@@ -102,4 +116,4 @@ function createAuthService(pool, config) {
   return { register, login, getProfile, signToken };
 }
 
-module.exports = { createAuthService, isValidEmail };
+module.exports = { createAuthService, isValidEmail, isStrongPassword };
