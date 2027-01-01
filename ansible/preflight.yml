@@ -1,0 +1,25 @@
+﻿---
+- name: Preflight verification before deployment
+  hosts: all
+  gather_facts: true
+  tasks:
+    - name: Check Docker CLI availability
+      ansible.builtin.command: docker --version
+      register: docker_version_out
+      changed_when: false
+
+    - name: Check Docker Compose availability
+      ansible.builtin.command: docker compose version
+      register: docker_compose_out
+      changed_when: false
+
+    - name: Check available disk space on root partition
+      ansible.builtin.command: df -h /
+      register: disk_space_out
+      changed_when: false
+
+    - name: Verify docker-compose.yml exists
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../docker-compose.yml"
+      register: compose_file_stat
+      failed_when: not compose_file_stat.stat.exists

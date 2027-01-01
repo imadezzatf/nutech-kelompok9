@@ -5,3 +5,7 @@ app_version: "1.0.0"
 db_name: nutech_ecommerce_staging
 prometheus_port: 9091
 log_level: debug
+
+health_check_retries: 8
+health_check_delay: 5
+log_retention_days: 7

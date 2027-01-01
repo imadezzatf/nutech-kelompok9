@@ -1,4 +1,4 @@
----
-host_role: staging-server
-max_replicas: 1
-health_check_url: "http://127.0.0.1:8085/health"
+﻿---
+container_mem_limit: "256m"
+container_cpu_limit: "0.5"
+backup_enabled: false
