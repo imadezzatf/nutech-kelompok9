@@ -1,4 +1,4 @@
----
+﻿---
 - name: Deploy NuTech E-Commerce stack (idempotent)
   hosts: app_servers
   gather_facts: false
@@ -6,6 +6,7 @@
     compose_project: "nutech-{{ deploy_env }}"
     env_file_path: "{{ playbook_dir }}/../.env.{{ deploy_env }}"
     repo_root: "{{ playbook_dir }}/.."
+    target_version: "{{ rollback_version | default(app_version) }}"
 
   tasks:
     - name: Validate required environment variables
@@ -17,6 +18,21 @@
           - deploy_env is defined
         fail_msg: "Missing required variables (app_port, app_version, db_name, deploy_env)."
 
+    - name: Check if previous environment file exists
+      ansible.builtin.stat:
+        path: "{{ env_file_path }}"
+      register: previous_env_file
+      no_log: true
+
+    - name: Backup previous environment file before overwriting
+      ansible.builtin.copy:
+        src: "{{ env_file_path }}"
+        dest: "{{ env_file_path }}.prev"
+        remote_src: true
+        mode: "0600"
+      when: previous_env_file.stat.exists
+      no_log: true
+
     - name: Render environment file from Vault-encrypted secrets (no plaintext in repo)
       ansible.builtin.copy:
         dest: "{{ env_file_path }}"
@@ -25,7 +41,7 @@
           NODE_ENV=production
           DEPLOY_ENV={{ deploy_env }}
           APP_PORT={{ app_port }}
-          APP_VERSION={{ app_version }}
+          APP_VERSION={{ target_version }}
           APP_IMAGE=nutech-ecommerce
           DB_NAME={{ db_name }}
           DB_USER={{ vault_db_user }}
@@ -39,14 +55,14 @@
       no_log: true
 
     - name: Check if target Docker image already exists locally
-      ansible.builtin.command: "docker image inspect nutech-ecommerce:{{ app_version }}"
+      ansible.builtin.command: "docker image inspect nutech-ecommerce:{{ target_version }}"
       register: image_check
       changed_when: false
       failed_when: false
 
     - name: Build production Docker image when missing
       ansible.builtin.command:
-        cmd: "docker build --target production --build-arg APP_VERSION={{ app_version }} -t nutech-ecommerce:{{ app_version }} -t nutech-ecommerce:latest ."
+        cmd: "docker build --target production --build-arg APP_VERSION={{ target_version }} -t nutech-ecommerce:{{ target_version }} -t nutech-ecommerce:latest ."
         chdir: "{{ repo_root }}"
       when: image_check.rc != 0
       changed_when: true
@@ -70,4 +86,4 @@
 
     - name: Display deployment summary
       ansible.builtin.debug:
-        msg: "Deployed {{ compose_project }} v{{ app_version }} on port {{ app_port }} — health={{ health_result.json.status }}"
+        msg: "Deployed {{ compose_project }} v{{ target_version }} on port {{ app_port }} — health={{ health_result.json.status }}"
