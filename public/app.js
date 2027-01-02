@@ -34,6 +34,10 @@
     cartTotal: document.getElementById('cart-total'),
     shippingAddress: document.getElementById('shipping-address'),
     checkoutBtn: document.getElementById('checkout-btn'),
+    productModal: document.getElementById('product-modal'),
+    productModalTitle: document.getElementById('product-modal-title'),
+    productModalBody: document.getElementById('product-modal-body'),
+    closeProductBtn: document.getElementById('close-product-btn'),
     authBtn: document.getElementById('auth-btn'),
     authModal: document.getElementById('auth-modal'),
     closeAuthBtn: document.getElementById('close-auth-btn'),
@@ -66,6 +70,17 @@
     return `Rp ${Number(amount || 0).toLocaleString('id-ID')}`;
   }
 
+  function getStockBadge(stock) {
+    const qty = Number(stock || 0);
+    if (qty <= 0) {
+      return { label: 'Habis', cls: 'stock-badge out' };
+    }
+    if (qty <= 5) {
+      return { label: `Menipis (${qty})`, cls: 'stock-badge low' };
+    }
+    return { label: `Tersedia (${qty})`, cls: 'stock-badge available' };
+  }
+
   function showToast(message) {
     els.toast.textContent = message;
     els.toast.classList.remove('hidden');
@@ -75,6 +90,7 @@
 
   function syncOverlay() {
     const anyOpen = !els.cartDrawer.classList.contains('hidden')
+      || !els.productModal.classList.contains('hidden')
       || !els.authModal.classList.contains('hidden')
       || !els.ordersModal.classList.contains('hidden');
     els.backdrop.classList.toggle('hidden', !anyOpen);
@@ -82,8 +98,35 @@
 
   function closeAllOverlays() {
     els.cartDrawer.classList.add('hidden');
+    els.productModal.classList.add('hidden');
     els.authModal.classList.add('hidden');
     els.ordersModal.classList.add('hidden');
+    syncOverlay();
+  }
+
+  function openProductModal(productId) {
+    const product = state.products.find((p) => p.id === productId);
+    if (!product) return;
+    const badge = getStockBadge(product.stock);
+    els.productModalTitle.textContent = product.name;
+    els.productModalBody.innerHTML = `
+      <div class="detail-media">
+        <img src="${escapeHtml(product.image_url || '/images/hub.svg')}" alt="${escapeHtml(product.name)}" />
+      </div>
+      <div class="detail-info">
+        <div class="detail-top-meta">
+          <span class="card-cat">${escapeHtml(product.category)}</span>
+          <span class="${escapeHtml(badge.cls)}">${escapeHtml(badge.label)}</span>
+        </div>
+        <div class="detail-sku">SKU: ${escapeHtml(product.sku || `NT-${product.id}`)}</div>
+        <p class="detail-desc">${escapeHtml(product.description)}</p>
+        <div class="detail-price">${escapeHtml(formatIdr(product.price_idr))}</div>
+        <button class="btn btn-primary btn-block" data-modal-add-id="${escapeHtml(product.id)}" type="button" ${product.stock === 0 ? 'disabled' : ''}>
+          ${product.stock === 0 ? 'Stok Habis' : 'Tambah ke Keranjang'}
+        </button>
+      </div>
+    `;
+    els.productModal.classList.remove('hidden');
     syncOverlay();
   }
 
@@ -188,25 +231,28 @@
       els.grid.innerHTML = '<div class="empty">Tidak ada produk yang cocok dengan pencarian Anda.</div>';
       return;
     }
-    els.grid.innerHTML = state.products.map((p) => `
-      <article class="card">
-        <div class="card-media">
-          <img src="${escapeHtml(p.image_url || '/images/hub.svg')}" alt="${escapeHtml(p.name)}" />
-        </div>
-        <div class="card-body">
-          <div class="card-cat">${escapeHtml(p.category)}</div>
-          <h3 class="card-title">${escapeHtml(p.name)}</h3>
-          <p class="card-desc">${escapeHtml(p.description)}</p>
-          <div class="card-meta">
-            <span class="price">${escapeHtml(formatIdr(p.price_idr))}</span>
-            <span class="stock">Stok: ${escapeHtml(p.stock)}</span>
+    els.grid.innerHTML = state.products.map((p) => {
+      const badge = getStockBadge(p.stock);
+      return `
+        <article class="card">
+          <div class="card-media card-trigger" data-detail-id="${escapeHtml(p.id)}">
+            <img src="${escapeHtml(p.image_url || '/images/hub.svg')}" alt="${escapeHtml(p.name)}" />
           </div>
-          <button class="btn btn-primary btn-block" data-add-id="${escapeHtml(p.id)}" type="button" ${p.stock === 0 ? 'disabled' : ''}>
-            ${p.stock === 0 ? 'Stok Habis' : 'Tambah ke Keranjang'}
-          </button>
-        </div>
-      </article>
-    `).join('');
+          <div class="card-body">
+            <div class="card-cat">${escapeHtml(p.category)}</div>
+            <h3 class="card-title card-trigger" data-detail-id="${escapeHtml(p.id)}">${escapeHtml(p.name)}</h3>
+            <p class="card-desc">${escapeHtml(p.description)}</p>
+            <div class="card-meta">
+              <span class="price">${escapeHtml(formatIdr(p.price_idr))}</span>
+              <span class="${escapeHtml(badge.cls)}">${escapeHtml(badge.label)}</span>
+            </div>
+            <button class="btn btn-primary btn-block" data-add-id="${escapeHtml(p.id)}" type="button" ${p.stock === 0 ? 'disabled' : ''}>
+              ${p.stock === 0 ? 'Stok Habis' : 'Tambah ke Keranjang'}
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
   async function loadHealth() {
@@ -311,9 +357,21 @@
   });
 
   els.grid.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-add-id]');
+    const addBtn = e.target.closest('[data-add-id]');
+    if (addBtn) {
+      addToCart(Number(addBtn.dataset.addId));
+      return;
+    }
+    const detailTrigger = e.target.closest('[data-detail-id]');
+    if (detailTrigger) {
+      openProductModal(Number(detailTrigger.dataset.detailId));
+    }
+  });
+
+  els.productModalBody.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-modal-add-id]');
     if (!btn) return;
-    addToCart(Number(btn.dataset.addId));
+    addToCart(Number(btn.dataset.modalAddId));
   });
 
   els.cartItems.addEventListener('click', (e) => {
@@ -328,6 +386,7 @@
     syncOverlay();
   });
   els.closeCartBtn.addEventListener('click', closeAllOverlays);
+  els.closeProductBtn.addEventListener('click', closeAllOverlays);
   els.closeAuthBtn.addEventListener('click', closeAllOverlays);
   els.closeOrdersBtn.addEventListener('click', closeAllOverlays);
   els.backdrop.addEventListener('click', closeAllOverlays);
