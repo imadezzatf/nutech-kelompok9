@@ -6,6 +6,9 @@
     categories: [],
     activeCategory: 'All',
     search: '',
+    sort: 'default',
+    minPrice: '',
+    maxPrice: '',
     cart: JSON.parse(localStorage.getItem('nutech_cart') || '[]'),
     token: localStorage.getItem('nutech_token') || '',
     user: JSON.parse(localStorage.getItem('nutech_user') || 'null'),
@@ -20,6 +23,9 @@
     resultMeta: document.getElementById('result-meta'),
     grid: document.getElementById('product-grid'),
     searchInput: document.getElementById('search-input'),
+    sortSelect: document.getElementById('sort-select'),
+    minPriceInput: document.getElementById('min-price'),
+    maxPriceInput: document.getElementById('max-price'),
     cartBtn: document.getElementById('cart-btn'),
     cartCount: document.getElementById('cart-count'),
     cartDrawer: document.getElementById('cart-drawer'),
@@ -27,7 +33,12 @@
     cartItems: document.getElementById('cart-items'),
     cartTotal: document.getElementById('cart-total'),
     shippingAddress: document.getElementById('shipping-address'),
+    shippingError: document.getElementById('shipping-error'),
     checkoutBtn: document.getElementById('checkout-btn'),
+    productModal: document.getElementById('product-modal'),
+    productModalTitle: document.getElementById('product-modal-title'),
+    productModalBody: document.getElementById('product-modal-body'),
+    closeProductBtn: document.getElementById('close-product-btn'),
     authBtn: document.getElementById('auth-btn'),
     authModal: document.getElementById('auth-modal'),
     closeAuthBtn: document.getElementById('close-auth-btn'),
@@ -60,6 +71,17 @@
     return `Rp ${Number(amount || 0).toLocaleString('id-ID')}`;
   }
 
+  function getStockBadge(stock) {
+    const qty = Number(stock || 0);
+    if (qty <= 0) {
+      return { label: 'Habis', cls: 'stock-badge out' };
+    }
+    if (qty <= 5) {
+      return { label: `Menipis (${qty})`, cls: 'stock-badge low' };
+    }
+    return { label: `Tersedia (${qty})`, cls: 'stock-badge available' };
+  }
+
   function showToast(message) {
     els.toast.textContent = message;
     els.toast.classList.remove('hidden');
@@ -69,6 +91,7 @@
 
   function syncOverlay() {
     const anyOpen = !els.cartDrawer.classList.contains('hidden')
+      || !els.productModal.classList.contains('hidden')
       || !els.authModal.classList.contains('hidden')
       || !els.ordersModal.classList.contains('hidden');
     els.backdrop.classList.toggle('hidden', !anyOpen);
@@ -76,9 +99,68 @@
 
   function closeAllOverlays() {
     els.cartDrawer.classList.add('hidden');
+    els.productModal.classList.add('hidden');
     els.authModal.classList.add('hidden');
     els.ordersModal.classList.add('hidden');
     syncOverlay();
+  }
+
+  function openProductModal(productId) {
+    const product = state.products.find((p) => p.id === productId);
+    if (!product) return;
+    const badge = getStockBadge(product.stock);
+    els.productModalTitle.textContent = product.name;
+    els.productModalBody.innerHTML = `
+      <div class="detail-media">
+        <img src="${escapeHtml(product.image_url || '/images/hub.svg')}" alt="${escapeHtml(product.name)}" />
+      </div>
+      <div class="detail-info">
+        <div class="detail-top-meta">
+          <span class="card-cat">${escapeHtml(product.category)}</span>
+          <span class="${escapeHtml(badge.cls)}">${escapeHtml(badge.label)}</span>
+        </div>
+        <div class="detail-sku">SKU: ${escapeHtml(product.sku || `NT-${product.id}`)}</div>
+        <p class="detail-desc">${escapeHtml(product.description)}</p>
+        <div class="detail-price">${escapeHtml(formatIdr(product.price_idr))}</div>
+        <button class="btn btn-primary btn-block" data-modal-add-id="${escapeHtml(product.id)}" type="button" ${product.stock === 0 ? 'disabled' : ''}>
+          ${product.stock === 0 ? 'Stok Habis' : 'Tambah ke Keranjang'}
+        </button>
+      </div>
+    `;
+    els.productModal.classList.remove('hidden');
+    syncOverlay();
+  }
+
+  function renderLoadingSkeleton(count = 6) {
+    els.resultMeta.textContent = 'Memuat katalog...';
+    els.grid.innerHTML = Array.from({ length: count }).map(() => `
+      <article class="card skeleton-card" aria-hidden="true">
+        <div class="skeleton skeleton-media"></div>
+        <div class="card-body">
+          <div class="skeleton skeleton-line short"></div>
+          <div class="skeleton skeleton-line title"></div>
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line medium"></div>
+          <div class="skeleton skeleton-btn"></div>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function renderLoadError(message) {
+    els.resultMeta.textContent = 'Gagal memuat katalog';
+    els.grid.innerHTML = `
+      <div class="empty error-state">
+        <p>Gagal memuat produk: ${escapeHtml(message)}</p>
+        <button id="retry-products-btn" class="btn btn-primary" type="button">Coba Lagi</button>
+      </div>
+    `;
+    const retryBtn = document.getElementById('retry-products-btn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => {
+        loadProducts().catch(() => {});
+      });
+    }
   }
 
   async function apiFetch(url, options = {}) {
@@ -182,25 +264,28 @@
       els.grid.innerHTML = '<div class="empty">Tidak ada produk yang cocok dengan pencarian Anda.</div>';
       return;
     }
-    els.grid.innerHTML = state.products.map((p) => `
-      <article class="card">
-        <div class="card-media">
-          <img src="${escapeHtml(p.image_url || '/images/hub.svg')}" alt="${escapeHtml(p.name)}" />
-        </div>
-        <div class="card-body">
-          <div class="card-cat">${escapeHtml(p.category)}</div>
-          <h3 class="card-title">${escapeHtml(p.name)}</h3>
-          <p class="card-desc">${escapeHtml(p.description)}</p>
-          <div class="card-meta">
-            <span class="price">${escapeHtml(formatIdr(p.price_idr))}</span>
-            <span class="stock">Stok: ${escapeHtml(p.stock)}</span>
+    els.grid.innerHTML = state.products.map((p) => {
+      const badge = getStockBadge(p.stock);
+      return `
+        <article class="card">
+          <div class="card-media card-trigger" data-detail-id="${escapeHtml(p.id)}">
+            <img src="${escapeHtml(p.image_url || '/images/hub.svg')}" alt="${escapeHtml(p.name)}" />
           </div>
-          <button class="btn btn-primary btn-block" data-add-id="${escapeHtml(p.id)}" type="button" ${p.stock === 0 ? 'disabled' : ''}>
-            ${p.stock === 0 ? 'Stok Habis' : 'Tambah ke Keranjang'}
-          </button>
-        </div>
-      </article>
-    `).join('');
+          <div class="card-body">
+            <div class="card-cat">${escapeHtml(p.category)}</div>
+            <h3 class="card-title card-trigger" data-detail-id="${escapeHtml(p.id)}">${escapeHtml(p.name)}</h3>
+            <p class="card-desc">${escapeHtml(p.description)}</p>
+            <div class="card-meta">
+              <span class="price">${escapeHtml(formatIdr(p.price_idr))}</span>
+              <span class="${escapeHtml(badge.cls)}">${escapeHtml(badge.label)}</span>
+            </div>
+            <button class="btn btn-primary btn-block" data-add-id="${escapeHtml(p.id)}" type="button" ${p.stock === 0 ? 'disabled' : ''}>
+              ${p.stock === 0 ? 'Stok Habis' : 'Tambah ke Keranjang'}
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
   async function loadHealth() {
@@ -216,12 +301,21 @@
   }
 
   async function loadProducts() {
-    const params = new URLSearchParams();
-    if (state.search) params.set('search', state.search);
-    if (state.activeCategory && state.activeCategory !== 'All') params.set('category', state.activeCategory);
-    const data = await apiFetch(`/api/products?${params.toString()}`);
-    state.products = data.items || [];
-    renderProducts();
+    renderLoadingSkeleton(6);
+    try {
+      const params = new URLSearchParams();
+      if (state.search) params.set('search', state.search);
+      if (state.activeCategory && state.activeCategory !== 'All') params.set('category', state.activeCategory);
+      if (state.sort && state.sort !== 'default') params.set('sort', state.sort);
+      if (state.minPrice !== '') params.set('minPrice', state.minPrice);
+      if (state.maxPrice !== '') params.set('maxPrice', state.maxPrice);
+      const data = await apiFetch(`/api/products?${params.toString()}`);
+      state.products = data.items || [];
+      renderProducts();
+    } catch (err) {
+      renderLoadError(err.message);
+      throw err;
+    }
   }
 
   async function loadCategories() {
@@ -276,6 +370,23 @@
     }, 250);
   });
 
+  els.sortSelect.addEventListener('change', (e) => {
+    state.sort = e.target.value;
+    loadProducts().catch((err) => showToast(err.message));
+  });
+
+  let priceTimer;
+  function handlePriceFilter() {
+    window.clearTimeout(priceTimer);
+    priceTimer = window.setTimeout(() => {
+      state.minPrice = els.minPriceInput.value.trim();
+      state.maxPrice = els.maxPriceInput.value.trim();
+      loadProducts().catch((err) => showToast(err.message));
+    }, 300);
+  }
+  els.minPriceInput.addEventListener('input', handlePriceFilter);
+  els.maxPriceInput.addEventListener('input', handlePriceFilter);
+
   els.categories.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-category]');
     if (!btn) return;
@@ -285,9 +396,21 @@
   });
 
   els.grid.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-add-id]');
+    const addBtn = e.target.closest('[data-add-id]');
+    if (addBtn) {
+      addToCart(Number(addBtn.dataset.addId));
+      return;
+    }
+    const detailTrigger = e.target.closest('[data-detail-id]');
+    if (detailTrigger) {
+      openProductModal(Number(detailTrigger.dataset.detailId));
+    }
+  });
+
+  els.productModalBody.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-modal-add-id]');
     if (!btn) return;
-    addToCart(Number(btn.dataset.addId));
+    addToCart(Number(btn.dataset.modalAddId));
   });
 
   els.cartItems.addEventListener('click', (e) => {
@@ -302,9 +425,14 @@
     syncOverlay();
   });
   els.closeCartBtn.addEventListener('click', closeAllOverlays);
+  els.closeProductBtn.addEventListener('click', closeAllOverlays);
   els.closeAuthBtn.addEventListener('click', closeAllOverlays);
   els.closeOrdersBtn.addEventListener('click', closeAllOverlays);
   els.backdrop.addEventListener('click', closeAllOverlays);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllOverlays();
+  });
 
   els.authBtn.addEventListener('click', () => {
     if (state.user) {
@@ -345,6 +473,12 @@
     }
   });
 
+  els.shippingAddress.addEventListener('input', () => {
+    if (els.shippingAddress.value.trim().length >= 10) {
+      els.shippingError.classList.add('hidden');
+    }
+  });
+
   els.checkoutBtn.addEventListener('click', async () => {
     if (state.cart.length === 0) {
       showToast('Keranjang masih kosong');
@@ -358,8 +492,16 @@
       showToast('Silakan masuk terlebih dahulu untuk checkout');
       return;
     }
+    const address = els.shippingAddress.value.trim();
+    if (address.length < 10) {
+      els.shippingError.textContent = 'Alamat pengiriman minimal 10 karakter.';
+      els.shippingError.classList.remove('hidden');
+      els.shippingAddress.focus();
+      return;
+    }
+    els.shippingError.classList.add('hidden');
+
     try {
-      const address = els.shippingAddress.value.trim();
       const order = await apiFetch('/api/orders', {
         method: 'POST',
         body: JSON.stringify({
@@ -383,7 +525,5 @@
   saveCart();
   loadHealth();
   loadCategories().catch(() => {});
-  loadProducts().catch((err) => {
-    els.grid.innerHTML = `<div class="empty">Gagal memuat produk: ${escapeHtml(err.message)}</div>`;
-  });
+  loadProducts().catch(() => {});
 })();
