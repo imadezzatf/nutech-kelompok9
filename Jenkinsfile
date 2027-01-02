@@ -122,7 +122,7 @@ pipeline {
                     tar -czf "${ARTIFACT_FILE}" dist/ package.json package-lock.json
                     docker build --target production --build-arg APP_VERSION="${APP_VERSION}" -t "${APP_IMAGE}:${APP_VERSION}" -t "${APP_IMAGE}:latest" .
                 '''
-                archiveArtifacts artifacts: "${ARTIFACT_FILE},coverage/coverage-summary.json", fingerprint: true
+                archiveArtifacts artifacts: "${ARTIFACT_FILE},coverage/coverage-summary.json,coverage/lcov.info,dist/build-meta.json", fingerprint: true
             }
             post {
                 failure {
@@ -308,6 +308,12 @@ pipeline {
             }
         }
         always {
+            echo "========== PIPELINE SUMMARY =========="
+            echo "Result   : ${currentBuild.currentResult}"
+            echo "Branch   : ${env.BRANCH_NAME}"
+            echo "Duration : ${currentBuild.durationString}"
+            echo "======================================"
+
             sh 'rm -f .git-commit .prev_prod_version || true'
         }
     }
