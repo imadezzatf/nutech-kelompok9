@@ -49,7 +49,20 @@
 
     <section class="toolbar">
       <div class="categories" id="category-filters"></div>
-      <div class="result-meta" id="result-meta">Memuat katalog...</div>
+      <div class="toolbar-controls">
+        <div class="price-filter">
+          <input id="min-price" type="number" min="0" placeholder="Min Rp" aria-label="Harga minimum" />
+          <span class="range-sep">–</span>
+          <input id="max-price" type="number" min="0" placeholder="Max Rp" aria-label="Harga maksimum" />
+        </div>
+        <select id="sort-select" class="sort-select" aria-label="Urutkan produk">
+          <option value="default">Urutkan: Default</option>
+          <option value="price_asc">Harga: Terendah</option>
+          <option value="price_desc">Harga: Tertinggi</option>
+          <option value="newest">Terbaru</option>
+        </select>
+        <div class="result-meta" id="result-meta">Memuat katalog...</div>
+      </div>
     </section>
 
     <section class="product-grid" id="product-grid" aria-live="polite"></section>

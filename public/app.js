@@ -6,6 +6,9 @@
     categories: [],
     activeCategory: 'All',
     search: '',
+    sort: 'default',
+    minPrice: '',
+    maxPrice: '',
     cart: JSON.parse(localStorage.getItem('nutech_cart') || '[]'),
     token: localStorage.getItem('nutech_token') || '',
     user: JSON.parse(localStorage.getItem('nutech_user') || 'null'),
@@ -20,6 +23,9 @@
     resultMeta: document.getElementById('result-meta'),
     grid: document.getElementById('product-grid'),
     searchInput: document.getElementById('search-input'),
+    sortSelect: document.getElementById('sort-select'),
+    minPriceInput: document.getElementById('min-price'),
+    maxPriceInput: document.getElementById('max-price'),
     cartBtn: document.getElementById('cart-btn'),
     cartCount: document.getElementById('cart-count'),
     cartDrawer: document.getElementById('cart-drawer'),
@@ -219,6 +225,9 @@
     const params = new URLSearchParams();
     if (state.search) params.set('search', state.search);
     if (state.activeCategory && state.activeCategory !== 'All') params.set('category', state.activeCategory);
+    if (state.sort && state.sort !== 'default') params.set('sort', state.sort);
+    if (state.minPrice !== '') params.set('minPrice', state.minPrice);
+    if (state.maxPrice !== '') params.set('maxPrice', state.maxPrice);
     const data = await apiFetch(`/api/products?${params.toString()}`);
     state.products = data.items || [];
     renderProducts();
@@ -275,6 +284,23 @@
       loadProducts().catch((err) => showToast(err.message));
     }, 250);
   });
+
+  els.sortSelect.addEventListener('change', (e) => {
+    state.sort = e.target.value;
+    loadProducts().catch((err) => showToast(err.message));
+  });
+
+  let priceTimer;
+  function handlePriceFilter() {
+    window.clearTimeout(priceTimer);
+    priceTimer = window.setTimeout(() => {
+      state.minPrice = els.minPriceInput.value.trim();
+      state.maxPrice = els.maxPriceInput.value.trim();
+      loadProducts().catch((err) => showToast(err.message));
+    }, 300);
+  }
+  els.minPriceInput.addEventListener('input', handlePriceFilter);
+  els.maxPriceInput.addEventListener('input', handlePriceFilter);
 
   els.categories.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-category]');

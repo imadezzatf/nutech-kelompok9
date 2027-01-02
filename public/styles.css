@@ -117,6 +117,39 @@ body {
 .chip.active, .chip:hover { color: #fff; border-color: var(--accent); background: rgba(79,140,255,0.2); }
 .result-meta { color: var(--muted); font-size: 0.85rem; }
 
+.toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.price-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.price-filter input,
+.sort-select {
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  outline: none;
+}
+.price-filter input {
+  width: 105px;
+}
+.price-filter input:focus,
+.sort-select:focus {
+  border-color: var(--accent);
+}
+.range-sep {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .product-grid {
   display: grid; gap: 18px;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
