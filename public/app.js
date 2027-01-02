@@ -429,6 +429,10 @@
   els.closeOrdersBtn.addEventListener('click', closeAllOverlays);
   els.backdrop.addEventListener('click', closeAllOverlays);
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllOverlays();
+  });
+
   els.authBtn.addEventListener('click', () => {
     if (state.user) {
       state.token = '';
