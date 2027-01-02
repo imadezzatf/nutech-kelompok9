@@ -130,6 +130,38 @@
     syncOverlay();
   }
 
+  function renderLoadingSkeleton(count = 6) {
+    els.resultMeta.textContent = 'Memuat katalog...';
+    els.grid.innerHTML = Array.from({ length: count }).map(() => `
+      <article class="card skeleton-card" aria-hidden="true">
+        <div class="skeleton skeleton-media"></div>
+        <div class="card-body">
+          <div class="skeleton skeleton-line short"></div>
+          <div class="skeleton skeleton-line title"></div>
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line medium"></div>
+          <div class="skeleton skeleton-btn"></div>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function renderLoadError(message) {
+    els.resultMeta.textContent = 'Gagal memuat katalog';
+    els.grid.innerHTML = `
+      <div class="empty error-state">
+        <p>Gagal memuat produk: ${escapeHtml(message)}</p>
+        <button id="retry-products-btn" class="btn btn-primary" type="button">Coba Lagi</button>
+      </div>
+    `;
+    const retryBtn = document.getElementById('retry-products-btn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => {
+        loadProducts().catch(() => {});
+      });
+    }
+  }
+
   async function apiFetch(url, options = {}) {
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
     if (state.token) {
@@ -268,15 +300,21 @@
   }
 
   async function loadProducts() {
-    const params = new URLSearchParams();
-    if (state.search) params.set('search', state.search);
-    if (state.activeCategory && state.activeCategory !== 'All') params.set('category', state.activeCategory);
-    if (state.sort && state.sort !== 'default') params.set('sort', state.sort);
-    if (state.minPrice !== '') params.set('minPrice', state.minPrice);
-    if (state.maxPrice !== '') params.set('maxPrice', state.maxPrice);
-    const data = await apiFetch(`/api/products?${params.toString()}`);
-    state.products = data.items || [];
-    renderProducts();
+    renderLoadingSkeleton(6);
+    try {
+      const params = new URLSearchParams();
+      if (state.search) params.set('search', state.search);
+      if (state.activeCategory && state.activeCategory !== 'All') params.set('category', state.activeCategory);
+      if (state.sort && state.sort !== 'default') params.set('sort', state.sort);
+      if (state.minPrice !== '') params.set('minPrice', state.minPrice);
+      if (state.maxPrice !== '') params.set('maxPrice', state.maxPrice);
+      const data = await apiFetch(`/api/products?${params.toString()}`);
+      state.products = data.items || [];
+      renderProducts();
+    } catch (err) {
+      renderLoadError(err.message);
+      throw err;
+    }
   }
 
   async function loadCategories() {
@@ -468,7 +506,5 @@
   saveCart();
   loadHealth();
   loadCategories().catch(() => {});
-  loadProducts().catch((err) => {
-    els.grid.innerHTML = `<div class="empty">Gagal memuat produk: ${escapeHtml(err.message)}</div>`;
-  });
+  loadProducts().catch(() => {});
 })();
