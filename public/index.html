@@ -49,7 +49,20 @@
 
     <section class="toolbar">
       <div class="categories" id="category-filters"></div>
-      <div class="result-meta" id="result-meta">Memuat katalog...</div>
+      <div class="toolbar-controls">
+        <div class="price-filter">
+          <input id="min-price" type="number" min="0" placeholder="Min Rp" aria-label="Harga minimum" />
+          <span class="range-sep">–</span>
+          <input id="max-price" type="number" min="0" placeholder="Max Rp" aria-label="Harga maksimum" />
+        </div>
+        <select id="sort-select" class="sort-select" aria-label="Urutkan produk">
+          <option value="default">Urutkan: Default</option>
+          <option value="price_asc">Harga: Terendah</option>
+          <option value="price_desc">Harga: Tertinggi</option>
+          <option value="newest">Terbaru</option>
+        </select>
+        <div class="result-meta" id="result-meta">Memuat katalog...</div>
+      </div>
     </section>
 
     <section class="product-grid" id="product-grid" aria-live="polite"></section>
@@ -68,9 +81,20 @@
       </div>
       <label class="field-label" for="shipping-address">Alamat Pengiriman</label>
       <textarea id="shipping-address" rows="2" placeholder="Jl. Lenteng Agung No. 20, Jakarta Selatan"></textarea>
+      <div id="shipping-error" class="field-error hidden" role="alert"></div>
       <button id="checkout-btn" class="btn btn-primary btn-block" type="button">Checkout Sekarang</button>
     </div>
   </aside>
+
+  <div class="modal hidden" id="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="product-modal-title">Detail Produk</h2>
+        <button class="icon-btn" id="close-product-btn" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="product-detail-body" id="product-modal-body"></div>
+    </div>
+  </div>
 
   <div class="modal hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <div class="modal-card">
