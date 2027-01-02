@@ -236,6 +236,7 @@ pipeline {
                         }
                         env.PREV_PROD_VERSION = sh(script: 'cat .prev_prod_version', returnStdout: true).trim()
 
+                        // Health check /health pertama
                         sh '''
                             SUCCESS=0
                             for i in 1 2 3; do
@@ -253,6 +254,31 @@ pipeline {
                                 exit 1
                             fi
                         '''
+
+                        // Smoke test /api/products
+                        sh '''
+                            PRODUCTS_URL="${PROD_HEALTH%/health}/api/products"
+                            echo "Running production smoke test: ${PRODUCTS_URL}"
+
+                            RESPONSE=$(curl -sS -w "\\n%{http_code}" "${PRODUCTS_URL}" || true)
+                            HTTP_CODE=$(printf '%s\\n' "$RESPONSE" | tail -n 1)
+                            BODY=$(printf '%s\\n' "$RESPONSE" | sed '$d')
+
+                            echo "Products API HTTP status: ${HTTP_CODE}"
+
+                            if [ "${HTTP_CODE}" != "200" ]; then
+                                echo "[FAILURE] Products API returned HTTP ${HTTP_CODE}"
+                                exit 1
+                            fi
+
+                            if ! printf '%s' "$BODY" | grep -q '"items"'; then
+                                echo '[FAILURE] Products API response does not contain "items".'
+                                exit 1
+                            fi
+
+                            echo '[SUCCESS] Products API smoke test passed.'
+                        '''
+
                     } catch (Exception ex) {
                         env.PROD_DEPLOY_FAILED = 'true'
                         echo "Production deploy/health check failed: ${ex.message}"
