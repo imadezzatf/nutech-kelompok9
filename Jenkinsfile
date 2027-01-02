@@ -8,10 +8,28 @@ pipeline {
         timeout(time: 30, unit: 'MINUTES')
     }
 
+    parameters {
+        booleanParam(
+            name: 'FORCE_DEPLOY',
+            defaultValue: false,
+            description: 'Izinkan deploy staging di luar branch develop/main'
+        )
+        string(
+            name: 'APP_VERSION_OVERRIDE',
+            defaultValue: '',
+            description: 'Kosongkan untuk memakai BUILD_NUMBER'
+        )
+        booleanParam(
+            name: 'SIMULATE_HEALTH_FAIL',
+            defaultValue: false,
+            description: 'Simulasi kegagalan health check untuk demo rollback'
+        )
+    }
+
     environment {
         APP_NAME          = 'nutech-ecommerce'
         APP_IMAGE         = 'nutech-ecommerce'
-        APP_VERSION       = "${env.BUILD_NUMBER ?: '1.0.0'}"
+        APP_VERSION = "${params.APP_VERSION_OVERRIDE ?: env.BUILD_NUMBER ?: '1.0.0'}"
         SONAR_PROJECT_KEY = 'nutech-kelompok9-ecommerce'
         SONAR_HOST_URL    = "${env.SONARQUBE_URL ?: 'http://sonarqube:9000'}"
         STAGING_HEALTH    = "${env.STAGING_HEALTH_URL ?: 'http://host.docker.internal:8085/health'}"
@@ -104,7 +122,7 @@ pipeline {
                     tar -czf "${ARTIFACT_FILE}" dist/ package.json package-lock.json
                     docker build --target production --build-arg APP_VERSION="${APP_VERSION}" -t "${APP_IMAGE}:${APP_VERSION}" -t "${APP_IMAGE}:latest" .
                 '''
-                archiveArtifacts artifacts: "${ARTIFACT_FILE},coverage/coverage-summary.json", fingerprint: true
+                archiveArtifacts artifacts: "${ARTIFACT_FILE},coverage/coverage-summary.json,coverage/lcov.info,dist/build-meta.json", fingerprint: true
             }
             post {
                 failure {
@@ -218,6 +236,7 @@ pipeline {
                         }
                         env.PREV_PROD_VERSION = sh(script: 'cat .prev_prod_version', returnStdout: true).trim()
 
+                        // Health check /health pertama
                         sh '''
                             SUCCESS=0
                             for i in 1 2 3; do
@@ -235,6 +254,31 @@ pipeline {
                                 exit 1
                             fi
                         '''
+
+                        // Smoke test /api/products
+                        sh '''
+                            PRODUCTS_URL="${PROD_HEALTH%/health}/api/products"
+                            echo "Running production smoke test: ${PRODUCTS_URL}"
+
+                            RESPONSE=$(curl -sS -w "\\n%{http_code}" "${PRODUCTS_URL}" || true)
+                            HTTP_CODE=$(printf '%s\\n' "$RESPONSE" | tail -n 1)
+                            BODY=$(printf '%s\\n' "$RESPONSE" | sed '$d')
+
+                            echo "Products API HTTP status: ${HTTP_CODE}"
+
+                            if [ "${HTTP_CODE}" != "200" ]; then
+                                echo "[FAILURE] Products API returned HTTP ${HTTP_CODE}"
+                                exit 1
+                            fi
+
+                            if ! printf '%s' "$BODY" | grep -q '"items"'; then
+                                echo '[FAILURE] Products API response does not contain "items".'
+                                exit 1
+                            fi
+
+                            echo '[SUCCESS] Products API smoke test passed.'
+                        '''
+
                     } catch (Exception ex) {
                         env.PROD_DEPLOY_FAILED = 'true'
                         echo "Production deploy/health check failed: ${ex.message}"
@@ -290,6 +334,12 @@ pipeline {
             }
         }
         always {
+            echo "========== PIPELINE SUMMARY =========="
+            echo "Result   : ${currentBuild.currentResult}"
+            echo "Branch   : ${env.BRANCH_NAME}"
+            echo "Duration : ${currentBuild.durationString}"
+            echo "======================================"
+
             sh 'rm -f .git-commit .prev_prod_version || true'
         }
     }
