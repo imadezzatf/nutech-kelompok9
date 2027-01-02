@@ -33,6 +33,7 @@
     cartItems: document.getElementById('cart-items'),
     cartTotal: document.getElementById('cart-total'),
     shippingAddress: document.getElementById('shipping-address'),
+    shippingError: document.getElementById('shipping-error'),
     checkoutBtn: document.getElementById('checkout-btn'),
     productModal: document.getElementById('product-modal'),
     productModalTitle: document.getElementById('product-modal-title'),
@@ -472,6 +473,12 @@
     }
   });
 
+  els.shippingAddress.addEventListener('input', () => {
+    if (els.shippingAddress.value.trim().length >= 10) {
+      els.shippingError.classList.add('hidden');
+    }
+  });
+
   els.checkoutBtn.addEventListener('click', async () => {
     if (state.cart.length === 0) {
       showToast('Keranjang masih kosong');
@@ -485,8 +492,16 @@
       showToast('Silakan masuk terlebih dahulu untuk checkout');
       return;
     }
+    const address = els.shippingAddress.value.trim();
+    if (address.length < 10) {
+      els.shippingError.textContent = 'Alamat pengiriman minimal 10 karakter.';
+      els.shippingError.classList.remove('hidden');
+      els.shippingAddress.focus();
+      return;
+    }
+    els.shippingError.classList.add('hidden');
+
     try {
-      const address = els.shippingAddress.value.trim();
       const order = await apiFetch('/api/orders', {
         method: 'POST',
         body: JSON.stringify({
